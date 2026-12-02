@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="360" viewBox="0 0 1000 360" role="img" aria-labelledby="title desc">
+<title id="title">PaisaFlow Capabilities Constellation</title>
+<desc id="desc">Animated hub-and-spoke diagram showing PaisaFlow's 6 core modules connected to an isolated INR core.</desc>
+<defs>
+  <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+    <path d="M25 0H0V25" fill="none" stroke="#133a3d" stroke-opacity=".45"/>
+  </pattern>
+</defs>
+<style>
+  text { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .pulse { animation: pulse 2.2s ease-in-out infinite; }
+  .flow { stroke-dasharray: 5 10; animation: flow 3s linear infinite; }
+  .orbit { stroke-dasharray: 8 8; animation: orbit 14s linear infinite; transform-origin: 500px 204px; }
+  .pair { fill: none; stroke-width: 2; opacity: 0; animation: pair 12s linear infinite; }
+  .second { animation-delay: 4s; }
+  .third { animation-delay: 8s; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes flow { to { stroke-dashoffset: -75; } }
+  @keyframes orbit { to { transform: rotate(360deg); } }
+  @keyframes pair { 0%, 29% { opacity: 1; } 33%, 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+    .pair { opacity: 1 !important; }
+  }
+</style>
+
+<rect x="1" y="1" width="998" height="358" rx="16" fill="#071018" stroke="#164246" stroke-width="1.5"/>
+<rect x="1" y="1" width="998" height="358" rx="16" fill="url(#grid)"/>
+
+<text x="28" y="30" fill="#64748b" font-size="11" letter-spacing="1.5">PAISAFLOW // CAPABILITIES CONSTELLATION</text>
+<text x="28" y="54" fill="#f8fafc" font-size="18" font-weight="700">SIX CORE MODULES · ONE ISOLATED WORKSPACE</text>
+
+<rect x="728" y="22" width="244" height="28" rx="14" fill="#0b1b26" stroke="#1b4d52"/>
+<circle class="pulse" cx="746" cy="36" r="4" fill="#34d399"/>
+<text x="758" y="40" fill="#cbd5e1" font-size="10.5">6 MODULES · INR NATIVE</text>
+
+<!-- Flowing Spokes -->
+<g fill="none" stroke="#1f5c5e" stroke-width="2">
+  <path class="flow" d="M284 118 H368 L434 172"/>
+  <path class="flow" d="M284 204 H422"/>
+  <path class="flow" d="M284 290 H368 L434 236"/>
+  <path class="flow" d="M716 118 H632 L566 172"/>
+  <path class="flow" d="M716 204 H578"/>
+  <path class="flow" d="M716 290 H632 L566 236"/>
+</g>
+
+<!-- Center Hub -->
+<circle class="orbit" cx="500" cy="204" r="78" fill="none" stroke="#34d399" stroke-opacity=".45" stroke-width="1.5"/>
+<circle cx="500" cy="204" r="60" fill="#0b1b26" stroke="#34d399" stroke-width="2"/>
+<text x="500" y="196" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">PAISAFLOW</text>
+<text x="500" y="214" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">INR ₹ CORE</text>
+<text x="500" y="230" text-anchor="middle" fill="#94a3b8" font-size="9.5">PER-USER SCOPE</text>
+
+<!-- 6 Module Cards -->
+<g fill="#0b1b26" stroke="#1b4d52" stroke-width="1.5">
+  <rect x="28" y="84" width="256" height="68" rx="10"/>
+  <rect x="28" y="170" width="256" height="68" rx="10"/>
+  <rect x="28" y="256" width="256" height="68" rx="10"/>
+  <rect x="716" y="84" width="256" height="68" rx="10"/>
+  <rect x="716" y="170" width="256" height="68" rx="10"/>
+  <rect x="716" y="256" width="256" height="68" rx="10"/>
+</g>
+
+<!-- Left Cards Text -->
+<text x="46" y="110" fill="#34d399" font-size="11.5" font-weight="700">01 / AUTH &amp; ISOLATION</text>
+<text x="46" y="130" fill="#94a3b8" font-size="10.5">LoginRequired · Per-User</text>
+
+<text x="46" y="196" fill="#38bdf8" font-size="11.5" font-weight="700">02 / EXECUTIVE KPI</text>
+<text x="46" y="216" fill="#94a3b8" font-size="10.5">Safe-to-Spend · Liquidity</text>
+
+<text x="46" y="282" fill="#fbbf24" font-size="11.5" font-weight="700">03 / SPEND ANALYTICS</text>
+<text x="46" y="302" fill="#94a3b8" font-size="10.5">Indian FY · Tag Leaders</text>
+
+<!-- Right Cards Text -->
+<text x="734" y="110" fill="#34d399" font-size="11.5" font-weight="700">04 / PASSBOOK ENGINE</text>
+<text x="734" y="130" fill="#94a3b8" font-size="10.5">Bank · Cards · UPI Lite</text>
+
+<text x="734" y="196" fill="#38bdf8" font-size="11.5" font-weight="700">05 / LEDGER &amp; CSV</text>
+<text x="734" y="216" fill="#94a3b8" font-size="10.5">Auto-Tag · UTF-8 Export</text>
+
+<text x="734" y="282" fill="#fbbf24" font-size="11.5" font-weight="700">06 / PRIVACY &amp; ⌘K</text>
+<text x="734" y="302" fill="#94a3b8" font-size="10.5">Blur ₹ ••••• · Command UI</text>
+
+<!-- Sequential Active Pair Highlights -->
+<g class="pair">
+  <rect x="28" y="84" width="256" height="68" rx="10" stroke="#34d399"/>
+  <rect x="716" y="84" width="256" height="68" rx="10" stroke="#34d399"/>
+</g>
+<g class="pair second">
+  <rect x="28" y="170" width="256" height="68" rx="10" stroke="#38bdf8"/>
+  <rect x="716" y="170" width="256" height="68" rx="10" stroke="#38bdf8"/>
+</g>
+<g class="pair third">
+  <rect x="28" y="256" width="256" height="68" rx="10" stroke="#fbbf24"/>
+  <rect x="716" y="256" width="256" height="68" rx="10" stroke="#fbbf24"/>
+</g>
+
+<text x="28" y="344" fill="#64748b" font-size="10.5">DJANGO 5.1+  ·  TAILWIND CSS  ·  ALPINE.JS  ·  CHART.JS  ·  LUCIDE ICONS</text>
+</svg>
