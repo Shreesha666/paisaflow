@@ -68,6 +68,10 @@ An institutional-grade personal expense, cash flow, and wealth analytics web app
 <a id="highlights"></a>
 ## ✨ Highlights & Key Capabilities
 
+<div align="center">
+  <img src="static/assets/branding/paisaflow-capabilities.svg" width="100%" alt="PaisaFlow Capabilities Constellation" />
+</div>
+
 ### 🔐 Multi-User Authentication & Workspace Isolation
 - **Login, Sign Up & Password Recovery:** Custom authentication views at `/accounts/login/` (with 14-day **Remember Me** session persistence), `/accounts/signup/`, and self-service password reset (`/accounts/password-reset/`).
 - **Zero-Touch Workspace Provisioning:** New signups automatically run `provision_default_user_workspace()` to initialize profile defaults, standard Indian expense/savings categories, payment methods, and starter accounts.
@@ -84,6 +88,10 @@ An institutional-grade personal expense, cash flow, and wealth analytics web app
 - **Automated Smart Insights:** Narrative callouts highlighting top category concentration, peak spending day, Fixed vs. Discretionary split, and primary payment rail.
 - **4 Multi-Period Charts:** Monthly Cash Flow Trajectory (`Income Inflow`, `Consumption Spend`, `Savings & SIPs`), Top Category Mix Donut, Mon–Sun Day-of-Week Spending Rhythm (weekday vs. weekend share), and Payment Rail horizontal distribution.
 - **Deep Leaderboards & Portability:** Clickable Category Leaderboard (drills into filtered ledger), Outflows by Account (links to Account Passbook), Top 10 Payees/Merchants, `#Tag` spend breakdown, Print Report (`window.print()`), and date-scoped CSV Export.
+
+<div align="center">
+  <img src="static/assets/branding/paisaflow-cycle-walkthrough.svg" width="100%" alt="PaisaFlow Monthly Cash-Flow Cycle Walkthrough" />
+</div>
 
 ### 🏦 Multi-Account Engine & Running Passbooks (`/accounts/`, `/accounts/<pk>/`)
 - **Account Types:** Real-time balance tracking across **Bank Accounts**, **Credit Cards**, **Cash Wallets**, and **Digital Wallets / UPI Lite**.
