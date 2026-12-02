@@ -132,7 +132,7 @@ flowchart LR
 ## 📁 Repository Structure
 
 ```text
-expense_tracker/
+paisaflow/
 ├── core/
 │   ├── settings.py                 # Env loading, Asia/Kolkata timezone, LoginRequiredMiddleware, SQLite config
 │   ├── urls.py                     # Admin, login/signup/password-reset auth routes, and tracker include
