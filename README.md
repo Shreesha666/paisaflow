@@ -6,6 +6,10 @@
 
 An institutional-grade personal expense, cash flow, and wealth analytics web application built with **Python 3.11+**, **Django 5.1+**, **Tailwind CSS**, **Alpine.js**, **Chart.js**, and **Lucide Icons**. Engineered for the Indian financial ecosystem with native INR (`₹`) formatting (`Lakhs` / `Crores`), UPI payment rails, multi-account passbooks, credit card billing cycles, multi-period spend analytics, and strict per-user data isolation.
 
+<div align="center">
+  <img src="static/assets/branding/paisaflow-hero.svg" width="100%" alt="PaisaFlow Animated Hero Banner" />
+</div>
+
 > [!NOTE]
 > All application routes enforce authentication via Django's `LoginRequiredMiddleware`, and every query, export, reset control, and API response is strictly scoped to the signed-in user.
 
@@ -107,6 +111,10 @@ An institutional-grade personal expense, cash flow, and wealth analytics web app
 
 <a id="architecture"></a>
 ## 🏗️ Architecture & Tech Stack
+
+<div align="center">
+  <img src="static/assets/branding/paisaflow-architecture.svg" width="100%" alt="PaisaFlow Architecture Walkthrough" />
+</div>
 
 ```mermaid
 flowchart LR
