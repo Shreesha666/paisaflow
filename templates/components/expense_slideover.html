@@ -1,0 +1,389 @@
+<!-- Slide-Over Drawer for Adding and Editing Expenses -->
+<div x-show="slideOverOpen"
+     x-cloak
+     class="relative z-50"
+     aria-labelledby="slide-over-title"
+     role="dialog"
+     aria-modal="true"
+     x-data="expenseDrawer()">
+
+    <!-- Backdrop -->
+    <div x-show="slideOverOpen"
+         x-transition:enter="ease-in-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in-out duration-300"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @click="closeSlideOver()"
+         class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+    <div class="fixed inset-0 overflow-hidden">
+        <div class="absolute inset-0 overflow-hidden">
+            <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+                <div x-show="slideOverOpen"
+                     x-transition:enter="transform transition ease-in-out duration-300 sm:duration-400"
+                     x-transition:enter-start="translate-x-full"
+                     x-transition:enter-end="translate-x-0"
+                     x-transition:leave="transform transition ease-in-out duration-300 sm:duration-400"
+                     x-transition:leave-start="translate-x-0"
+                     x-transition:leave-end="translate-x-full"
+                     class="pointer-events-auto w-screen max-w-md">
+
+                    <div class="flex h-full flex-col overflow-y-scroll bg-white shadow-2xl dark:bg-[#111827] border-l border-slate-200 dark:border-slate-800">
+                        <!-- Drawer Header -->
+                        <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+                            <div class="flex items-center space-x-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                                    <i data-lucide="receipt-text" class="h-4 w-4"></i>
+                                </span>
+                                <div>
+                                    <h2 class="text-sm font-bold text-slate-900 dark:text-white"
+                                        x-text="slideOverMode === 'create' ? 'Add New Transaction' : 'Edit Transaction'">
+                                    </h2>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Enter details to record this outflow.</p>
+                                </div>
+                            </div>
+                            <button @click="closeSlideOver()"
+                                    type="button"
+                                    class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                                <span class="sr-only">Close drawer</span>
+                                <i data-lucide="x" class="h-4 w-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- Form Content -->
+                        <form id="expense-form"
+                              :action="formAction"
+                              method="POST"
+                              class="flex flex-1 flex-col justify-between p-6">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+                            <div class="space-y-4">
+                                <!-- Merchant / Title -->
+                                <div>
+                                    <label for="slideover-title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                        Merchant or Description <span class="text-rose-500">*</span>
+                                    </label>
+                                    <input type="text"
+                                           id="slideover-title"
+                                           name="title"
+                                           x-model="formData.title"
+                                           required
+                                           placeholder="e.g. Swiggy, Shell Fuel, Rent, Zerodha SIP"
+                                           class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500">
+                                </div>
+
+                                <!-- Amount (INR) -->
+                                <div>
+                                    <label for="slideover-amount" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                        Amount (INR) <span class="text-rose-500">*</span>
+                                    </label>
+                                    <div class="relative rounded-lg shadow-2xs">
+                                        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                            <span class="text-sm font-semibold text-slate-400 dark:text-slate-500">₹</span>
+                                        </div>
+                                        <input type="number"
+                                               id="slideover-amount"
+                                               name="amount"
+                                               step="0.01"
+                                               x-model="formData.amount"
+                                               required
+                                               placeholder="0.00"
+                                               class="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-2 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500">
+                                    </div>
+                                </div>
+
+                                <!-- Date -->
+                                <div>
+                                    <label for="slideover-date" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                        Transaction Date <span class="text-rose-500">*</span>
+                                    </label>
+                                    <input type="date"
+                                           id="slideover-date"
+                                           name="date"
+                                           x-model="formData.date"
+                                           required
+                                           class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                </div>
+
+                                <!-- Payment Method & Linked Account Grid -->
+                                <div class="grid grid-cols-2 gap-3">
+                                    <!-- Payment Method -->
+                                    <div>
+                                        <label for="slideover-method" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                            Payment Method
+                                        </label>
+                                        <select id="slideover-method"
+                                                name="payment_method"
+                                                x-model="formData.payment_method"
+                                                @change="onPaymentMethodChange($event)"
+                                                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                            <option value="">Select Method</option>
+                                            {% for method in global_payment_methods %}
+                                                <option value="{{ method.id }}" data-default-account="{{ method.default_account_id|default:'' }}">{{ method.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+
+                                    <!-- Linked Account / Card -->
+                                    <div>
+                                        <label for="slideover-account" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                            Debit From Account
+                                        </label>
+                                        <select id="slideover-account"
+                                                name="account"
+                                                x-model="formData.account"
+                                                @change="onAccountChange()"
+                                                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                            <option value="">Auto / None</option>
+                                            {% for acc in global_accounts %}
+                                                <option value="{{ acc.id }}">
+                                                    {{ acc.name }} ({{ acc.get_account_type_display }})
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Dynamic Account Live Balance / Credit Badge -->
+                                <template x-if="accountInfo">
+                                    <div class="rounded-lg bg-slate-50 dark:bg-slate-800/80 px-3 py-2 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between text-xs">
+                                        <div class="flex items-center space-x-1.5 text-slate-600 dark:text-slate-300">
+                                            <i data-lucide="wallet" class="h-3.5 w-3.5 text-slate-400"></i>
+                                            <span class="font-medium" x-text="accountInfo.name"></span>
+                                        </div>
+                                        <div>
+                                            <template x-if="accountInfo.type === 'CREDIT_CARD'">
+                                                <div class="text-right">
+                                                    <span class="text-slate-400">Avail Credit:</span>
+                                                    <span class="font-bold text-indigo-600 dark:text-indigo-400" x-text="accountInfo.formatted_available_credit"></span>
+                                                    <span class="text-[10px] text-slate-400 block" x-text="'Debt: ' + accountInfo.formatted_outstanding"></span>
+                                                </div>
+                                            </template>
+                                            <template x-if="accountInfo.type !== 'CREDIT_CARD'">
+                                                <div class="text-right">
+                                                    <span class="text-slate-400">Balance:</span>
+                                                    <span class="font-bold text-emerald-600 dark:text-emerald-400" x-text="accountInfo.formatted_balance"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <!-- Category (Grouped by Expense vs Savings) -->
+                                <div>
+                                    <label for="slideover-category" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                        Category <span class="text-rose-500">*</span>
+                                    </label>
+                                    <select id="slideover-category"
+                                            name="category"
+                                            x-model="formData.category"
+                                            required
+                                            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                        <option value="">Choose Category</option>
+                                        <optgroup label="Consumption Spend">
+                                            {% for cat in global_categories %}
+                                                {% if cat.type == 'EXPENSE' %}
+                                                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </optgroup>
+                                        <optgroup label="Savings & Investments">
+                                            {% for cat in global_categories %}
+                                                {% if cat.type == 'SAVINGS' %}
+                                                    <option value="{{ cat.id }}">{{ cat.name }} (Savings/SIP)</option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </optgroup>
+                                    </select>
+                                </div>
+
+                                <!-- Tags & Receipt Reference Grid -->
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label for="slideover-tags" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                            Tags
+                                        </label>
+                                        <input type="text"
+                                               id="slideover-tags"
+                                               name="tags"
+                                               x-model="formData.tags"
+                                               placeholder="#tax, #dining"
+                                               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500">
+                                    </div>
+                                    <div>
+                                        <label for="slideover-receipt" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                            UPI / Ref ID
+                                        </label>
+                                        <input type="text"
+                                               id="slideover-receipt"
+                                               name="receipt_ref"
+                                               x-model="formData.receipt_ref"
+                                               placeholder="Txn ID / Inv #"
+                                               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500">
+                                    </div>
+                                </div>
+
+                                <!-- Notes -->
+                                <div>
+                                    <label for="slideover-notes" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                        Notes
+                                    </label>
+                                    <textarea id="slideover-notes"
+                                              name="notes"
+                                              rows="2"
+                                              x-model="formData.notes"
+                                              placeholder="Optional remarks, split notes, or item details..."
+                                              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"></textarea>
+                                </div>
+
+                                <!-- Recurring Checkbox -->
+                                <div class="flex items-center space-x-2 pt-1">
+                                    <input type="checkbox"
+                                           id="slideover-recurring"
+                                           name="is_recurring"
+                                           x-model="formData.is_recurring"
+                                           class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800">
+                                    <label for="slideover-recurring" class="text-xs text-slate-600 dark:text-slate-300 select-none">
+                                        Mark as Recurring Monthly Bill
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Drawer Footer Actions -->
+                            <div class="mt-8 flex items-center justify-end space-x-3 border-t border-slate-100 pt-5 dark:border-slate-800">
+                                <button @click="closeSlideOver()"
+                                        type="button"
+                                        class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+                                    Cancel
+                                </button>
+                                <button type="submit"
+                                        class="inline-flex items-center space-x-2 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 active:scale-95 transition-all">
+                                    <i data-lucide="check" class="h-4 w-4"></i>
+                                    <span x-text="slideOverMode === 'create' ? 'Save Transaction' : 'Update Transaction'"></span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function expenseDrawer() {
+        const defaultCategory = '{{ user_profile.default_category_id|default:"" }}';
+        const defaultPaymentMethod = '{{ user_profile.default_payment_method_id|default:"" }}';
+        const defaultAccount = '{{ user_profile.default_payment_method.default_account_id|default:"" }}';
+
+        return {
+            formData: {
+                title: '',
+                amount: '',
+                date: new Date().toISOString().split('T')[0],
+                category: defaultCategory,
+                payment_method: defaultPaymentMethod,
+                account: defaultAccount,
+                tags: '',
+                notes: '',
+                receipt_ref: '',
+                is_recurring: false
+            },
+            accountInfo: null,
+            get formAction() {
+                if (this.slideOverMode === 'edit' && this.editExpenseId) {
+                    return `/transactions/${this.editExpenseId}/edit/`;
+                }
+                return `{% url 'tracker:expense_create' %}`;
+            },
+            resetDefaults() {
+                this.formData = {
+                    title: '',
+                    amount: '',
+                    date: new Date().toISOString().split('T')[0],
+                    category: defaultCategory,
+                    payment_method: defaultPaymentMethod,
+                    account: defaultAccount,
+                    tags: '',
+                    notes: '',
+                    receipt_ref: '',
+                    is_recurring: false
+                };
+                if (defaultAccount) {
+                    this.fetchAccountInfo(defaultAccount);
+                } else {
+                    this.accountInfo = null;
+                }
+            },
+            onPaymentMethodChange(e) {
+                const select = e.target;
+                const selectedOpt = select.options[select.selectedIndex];
+                const defaultAccId = selectedOpt ? selectedOpt.getAttribute('data-default-account') : '';
+                if (defaultAccId) {
+                    this.formData.account = defaultAccId;
+                    this.fetchAccountInfo(defaultAccId);
+                } else if (!this.formData.account) {
+                    this.accountInfo = null;
+                }
+            },
+            onAccountChange() {
+                if (this.formData.account) {
+                    this.fetchAccountInfo(this.formData.account);
+                } else {
+                    this.accountInfo = null;
+                }
+            },
+            fetchAccountInfo(accId) {
+                if (!accId) {
+                    this.accountInfo = null;
+                    return;
+                }
+                fetch(`/api/accounts/${accId}/info/`)
+                    .then(res => res.ok ? res.json() : null)
+                    .then(data => {
+                        this.accountInfo = data;
+                        this.$nextTick(() => lucide.createIcons());
+                    })
+                    .catch(() => {
+                        this.accountInfo = null;
+                    });
+            },
+            init() {
+                window.addEventListener('reset-quick-add', () => {
+                    this.resetDefaults();
+                });
+
+                window.addEventListener('load-expense-for-edit', (e) => {
+                    const id = e.detail.id;
+                    fetch(`/transactions/${id}/edit/`, {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        this.formData.title = data.title;
+                        this.formData.amount = data.amount;
+                        this.formData.date = data.date;
+                        this.formData.category = data.category_id;
+                        this.formData.payment_method = data.payment_method_id || '';
+                        this.formData.account = data.account_id || '';
+                        this.formData.tags = data.tags || '';
+                        this.formData.notes = data.notes || '';
+                        this.formData.receipt_ref = data.receipt_ref || '';
+                        this.formData.is_recurring = data.is_recurring;
+                        if (data.account_id) {
+                            this.fetchAccountInfo(data.account_id);
+                        } else {
+                            this.accountInfo = null;
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Failed to load expense for editing', err);
+                    });
+                });
+            }
+        }
+    }
+</script>

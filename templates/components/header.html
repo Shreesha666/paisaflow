@@ -1,0 +1,182 @@
+<header class="sticky top-0 z-20 flex h-16 flex-shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 sm:px-6 lg:px-8 backdrop-blur-md transition-colors dark:border-slate-800 dark:bg-[#0F172A]/90">
+    <!-- Left Section: Mobile Menu Trigger, Breadcrumbs, & Month Switcher -->
+    <div class="flex items-center space-x-3 sm:space-x-4">
+        <!-- Mobile Sidebar Hamburger Toggle -->
+        <button @click="mobileSidebarOpen = true"
+                type="button"
+                class="md:hidden flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+            <i data-lucide="menu" class="h-4 w-4"></i>
+        </button>
+
+        <!-- Breadcrumb & Month Navigator -->
+        <div class="flex items-center space-x-2">
+            <!-- Month Navigator (< Nov 2026 >) -->
+            <div class="flex items-center rounded-xl border border-slate-200/80 bg-slate-50/90 p-0.5 dark:border-slate-800 dark:bg-slate-800/60 shadow-xs">
+                <a href="?year={{ prev_year }}&month={{ prev_month }}"
+                   title="Previous Month"
+                   class="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-xs transition-colors dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white">
+                    <i data-lucide="chevron-left" class="h-4 w-4"></i>
+                </a>
+
+                <div class="px-3 text-center">
+                    <span class="block text-xs font-bold text-slate-900 dark:text-white sm:text-sm tracking-tight whitespace-nowrap">
+                        {{ month_abbr }} {{ year }}
+                    </span>
+                </div>
+
+                <a href="?year={{ next_year }}&month={{ next_month }}"
+                   title="Next Month"
+                   class="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-xs transition-colors dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white">
+                    <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                </a>
+            </div>
+
+            {% if is_custom_cycle %}
+            <span class="hidden lg:inline-flex items-center gap-1 rounded-xl border border-indigo-200/80 bg-indigo-50/80 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-300"
+                  title="Salary Billing Cycle (Start Day {{ cycle_start_day }})">
+                <i data-lucide="calendar-range" class="h-3 w-3"></i>
+                <span>{{ cycle_start_date|date:"d M" }} &ndash; {{ cycle_end_date|date:"d M" }}</span>
+            </span>
+            {% endif %}
+
+            {% if not is_current_month %}
+            <!-- Quick "Jump to Today" Button -->
+            <a href="?year={{ current_year }}&month={{ current_month }}"
+               class="hidden sm:inline-flex items-center rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition">
+                This Month
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Center/Right Section: Search, Controls, Notifications, & Quick Add -->
+    <div class="flex items-center space-x-2 sm:space-x-3">
+        <!-- Global Search Input (Rounded Style) -->
+        <form method="GET" action="{% url 'tracker:transactions' %}" class="relative hidden sm:block w-44 md:w-60">
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="month" value="{{ month }}">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-slate-500"></i>
+            <input type="text"
+                   name="q"
+                   placeholder="Search ledger..."
+                   value="{{ search_query|default:'' }}"
+                   class="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-9 pr-12 text-xs text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-indigo-500 dark:focus:bg-slate-900 transition-all">
+            <button type="button"
+                    @click="openCommandPalette()"
+                    title="Open Command Palette (⌘K)"
+                    class="absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-mono font-semibold text-slate-400 hover:text-indigo-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 transition">
+                ⌘K
+            </button>
+        </form>
+
+        <!-- Live Notification Bell Popover -->
+        <div class="relative" x-data="{ notifOpen: false }" @click.outside="notifOpen = false">
+            <button type="button"
+                    @click="notifOpen = !notifOpen; $nextTick(() => lucide.createIcons())"
+                    title="Alerts & Notifications ({{ notifications_count|default:0 }})"
+                    class="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 transition">
+                <i data-lucide="bell" class="h-4 w-4"></i>
+                {% if notifications_count > 0 %}
+                <span class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-slate-900">
+                    {{ notifications_count }}
+                </span>
+                {% endif %}
+            </button>
+
+            <!-- Dropdown Panel -->
+            <div x-show="notifOpen"
+                 x-cloak
+                 x-transition:enter="transition ease-out duration-150"
+                 x-transition:enter-start="opacity-0 scale-95 translate-y-1"
+                 x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-100"
+                 x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 scale-95 translate-y-1"
+                 class="absolute right-0 mt-2 w-80 sm:w-96 origin-top-right rounded-2xl border border-slate-200/80 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 z-40 overflow-hidden">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-slate-900 dark:text-white">Alerts &amp; Reminders</span>
+                        {% if notifications_count > 0 %}
+                        <span class="rounded-full bg-rose-100 dark:bg-rose-950 px-1.5 py-0.2 text-[10px] font-bold text-rose-700 dark:text-rose-400">
+                            {{ notifications_count }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    <a href="{% url 'tracker:profile' %}" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        Alert Rules
+                    </a>
+                </div>
+
+                <div class="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70">
+                    {% for alert in notifications %}
+                    <a href="{{ alert.url }}"
+                       class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                        <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {% if alert.severity == 'rose' %}bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400{% elif alert.severity == 'amber' %}bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400{% else %}bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400{% endif %}">
+                            <i data-lucide="{{ alert.icon }}" class="h-3.5 w-3.5"></i>
+                        </span>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ alert.title }}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ alert.subtitle }}</p>
+                        </div>
+                        <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-400 mt-1 shrink-0"></i>
+                    </a>
+                    {% empty %}
+                    <div class="px-4 py-8 text-center">
+                        <div class="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 mb-2">
+                            <i data-lucide="check-circle-2" class="h-4 w-4"></i>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">All caught up!</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">No overdue bills or budget warnings right now.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Privacy Mode Toggle -->
+        <button @click="togglePrivacy()"
+                type="button"
+                :aria-pressed="privacyMode.toString()"
+                :title="privacyMode ? 'Show Balances (Privacy Mode On)' : 'Hide Balances (Privacy Mode Off)'"
+                :class="privacyMode ? 'border-indigo-300 bg-indigo-50 text-indigo-600 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800'"
+                class="flex h-9 w-9 items-center justify-center rounded-xl border transition">
+            <span x-show="!privacyMode" class="inline-flex items-center justify-center">
+                <i data-lucide="eye" class="h-4 w-4"></i>
+            </span>
+            <span x-show="privacyMode" x-cloak class="inline-flex items-center justify-center">
+                <i data-lucide="eye-off" class="h-4 w-4"></i>
+            </span>
+        </button>
+
+        <!-- Dark / Light Mode Switcher -->
+        <button @click="toggleTheme()"
+                type="button"
+                title="Toggle Theme"
+                class="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 transition">
+            <template x-if="!isDark">
+                <i data-lucide="moon" class="h-4 w-4"></i>
+            </template>
+            <template x-if="isDark">
+                <i data-lucide="sun" class="h-4 w-4"></i>
+            </template>
+        </button>
+
+        <!-- User Profile Avatar Pill -->
+        <a href="{% url 'tracker:profile' %}?year={{ year }}&month={{ month }}"
+           title="Profile & Settings"
+           class="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition">
+            {{ user_profile.avatar_initials|default:"PF" }}
+            <span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"></span>
+        </a>
+
+        <!-- Prominent "+ Quick Add" CTA Button -->
+        <button @click="openQuickAdd()"
+                type="button"
+                class="inline-flex items-center space-x-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-indigo-500/20 hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 active:scale-95 transition-all">
+            <i data-lucide="plus" class="h-4 w-4"></i>
+            <span class="hidden sm:inline">Quick Add</span>
+            <span class="sm:hidden">Add</span>
+            <kbd class="hidden md:inline rounded bg-indigo-700 px-1 py-0.2 text-[9px] font-mono text-indigo-100 opacity-90">N</kbd>
+        </button>
+    </div>
+</header>

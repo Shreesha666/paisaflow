@@ -1,0 +1,171 @@
+<!-- Interactive Command Palette (⌘K / Ctrl+K) -->
+<div x-show="commandPaletteOpen"
+     x-cloak
+     class="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6 md:p-20"
+     role="dialog"
+     aria-modal="true"
+     x-data="commandPalette()"
+     @keydown.window="onPaletteKey($event)">
+
+    <!-- Backdrop -->
+    <div x-show="commandPaletteOpen"
+         x-transition:enter="ease-out duration-150"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-100"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @click="closeCommandPalette()"
+         class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+    <!-- Modal Panel -->
+    <div x-show="commandPaletteOpen"
+         x-transition:enter="ease-out duration-150"
+         x-transition:enter-start="opacity-0 scale-95"
+         x-transition:enter-end="opacity-100 scale-100"
+         x-transition:leave="ease-in duration-100"
+         x-transition:leave-start="opacity-100 scale-100"
+         x-transition:leave-end="opacity-0 scale-95"
+         class="relative mx-auto max-w-xl transform divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl transition-all dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+
+        <!-- Search Input -->
+        <div class="relative flex items-center px-4">
+            <i data-lucide="search" class="h-4 w-4 text-slate-400 shrink-0"></i>
+            <input type="text"
+                   x-ref="paletteInput"
+                   x-model="query"
+                   @input="activeIndex = 0"
+                   placeholder="Jump to page, open account passbook, or run action..."
+                   class="h-12 w-full border-0 bg-transparent pl-3 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-0 dark:text-white">
+            <kbd class="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">ESC</kbd>
+        </div>
+
+        <!-- Filtered Results -->
+        <ul class="max-h-80 scroll-py-2 overflow-y-auto p-2 text-xs">
+            <template x-for="(item, idx) in filteredItems" :key="item.id">
+                <li>
+                    <button type="button"
+                            @click="runItem(item)"
+                            @mouseenter="activeIndex = idx"
+                            class="w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left transition"
+                            :class="activeIndex === idx ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+                                  :class="activeIndex === idx ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'">
+                                <i :data-lucide="item.icon" class="h-3.5 w-3.5"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="font-semibold truncate" x-text="item.label"></p>
+                                <p class="text-[10px] truncate"
+                                   :class="activeIndex === idx ? 'text-indigo-100' : 'text-slate-400'"
+                                   x-text="item.category"></p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-mono shrink-0 ml-2"
+                              :class="activeIndex === idx ? 'text-indigo-100' : 'text-slate-400'"
+                              x-text="item.shortcut || '↵'"></span>
+                    </button>
+                </li>
+            </template>
+
+            <template x-if="filteredItems.length === 0 && !query.trim()">
+                <li class="px-4 py-8 text-center text-slate-400">Type to search pages, accounts, or actions.</li>
+            </template>
+        </ul>
+
+        <!-- Footer Hints -->
+        <div class="flex items-center justify-between bg-slate-50/80 px-4 py-2 text-[10px] text-slate-400 dark:bg-slate-800/40">
+            <div class="flex items-center gap-3">
+                <span><kbd class="font-mono font-bold">↑↓</kbd> Navigate</span>
+                <span><kbd class="font-mono font-bold">↵</kbd> Open</span>
+            </div>
+            <span>PaisaFlow Command Palette</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    function commandPalette() {
+        const baseItems = [
+            { id: 'act-add', label: 'Add New Expense', category: 'Quick Action', icon: 'plus', shortcut: 'N', action: 'quickAdd' },
+            { id: 'act-privacy', label: 'Toggle Privacy Mode Blur', category: 'Quick Action', icon: 'eye-off', action: 'privacy' },
+            { id: 'act-theme', label: 'Toggle Dark / Light Theme', category: 'Quick Action', icon: 'moon', action: 'theme' },
+            { id: 'act-backup', label: 'Download Full JSON Backup', category: 'Data Governance', icon: 'download', url: '{% url "tracker:export_backup_json" %}' },
+
+            { id: 'nav-dash', label: 'Executive Dashboard', category: 'Page', icon: 'layout-dashboard', url: '{% url "tracker:dashboard" %}?year={{ year }}&month={{ month }}' },
+            { id: 'nav-analytics', label: 'Spend Analytics & Reports', category: 'Page', icon: 'bar-chart-3', url: '{% url "tracker:analytics" %}?year={{ year }}&month={{ month }}' },
+            { id: 'nav-acc', label: 'Accounts & Credit Cards', category: 'Page', icon: 'wallet-cards', url: '{% url "tracker:accounts" %}?year={{ year }}&month={{ month }}' },
+            { id: 'nav-tx', label: 'Transactions Ledger', category: 'Page', icon: 'arrow-left-right', url: '{% url "tracker:transactions" %}?year={{ year }}&month={{ month }}' },
+            { id: 'nav-bud', label: 'Monthly Budget Planner', category: 'Page', icon: 'pie-chart', url: '{% url "tracker:budgets" %}?year={{ year }}&month={{ month }}' },
+            { id: 'nav-rec', label: 'Recurring Bills & SIPs', category: 'Page', icon: 'calendar-sync', url: '{% url "tracker:recurring" %}?year={{ year }}&month={{ month }}' },
+            { id: 'nav-cat', label: 'Categories & Payment Rails', category: 'Page', icon: 'tags', url: '{% url "tracker:categories" %}?year={{ year }}&month={{ month }}' },
+            { id: 'nav-imp', label: 'CSV Import & Export', category: 'Page', icon: 'upload', url: '{% url "tracker:import_export" %}?year={{ year }}&month={{ month }}' },
+            { id: 'nav-prof', label: 'Profile & Account Controls', category: 'Page', icon: 'user-cog', url: '{% url "tracker:profile" %}?year={{ year }}&month={{ month }}' },
+
+            {% for acc in global_accounts %}
+            { id: 'acc-{{ acc.id }}', label: '{{ acc.name|escapejs }} Passbook', category: '{{ acc.get_account_type_display|escapejs }}{% if acc.last_four %} ••{{ acc.last_four }}{% endif %}', icon: '{{ acc.icon_name|default:"landmark"|escapejs }}', url: '{% url "tracker:account_detail" acc.id %}?year={{ year }}&month={{ month }}' },
+            {% endfor %}
+        ];
+
+        return {
+            query: '',
+            activeIndex: 0,
+            get filteredItems() {
+                const q = this.query.trim().toLowerCase();
+                let list = !q
+                    ? baseItems
+                    : baseItems.filter(i => i.label.toLowerCase().includes(q) || i.category.toLowerCase().includes(q));
+
+                if (q) {
+                    list = [
+                        ...list,
+                        {
+                            id: 'search-ledger',
+                            label: `Search ledger for "${this.query.trim()}"`,
+                            category: 'Transactions Search',
+                            icon: 'search',
+                            url: `{% url "tracker:transactions" %}?q=${encodeURIComponent(this.query.trim())}`
+                        }
+                    ];
+                }
+                return list;
+            },
+            runItem(item) {
+                this.closeCommandPalette();
+                if (item.action === 'quickAdd') {
+                    this.openQuickAdd();
+                } else if (item.action === 'privacy') {
+                    this.togglePrivacy();
+                } else if (item.action === 'theme') {
+                    this.toggleTheme();
+                } else if (item.url) {
+                    window.location.href = item.url;
+                }
+            },
+            onPaletteKey(e) {
+                if (!this.commandPaletteOpen) return;
+                const items = this.filteredItems;
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    this.activeIndex = items.length ? (this.activeIndex + 1) % items.length : 0;
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    this.activeIndex = items.length ? (this.activeIndex - 1 + items.length) % items.length : 0;
+                } else if (e.key === 'Enter' && items[this.activeIndex]) {
+                    e.preventDefault();
+                    this.runItem(items[this.activeIndex]);
+                }
+            },
+            init() {
+                window.addEventListener('open-command-palette', () => {
+                    this.query = '';
+                    this.activeIndex = 0;
+                    this.$nextTick(() => {
+                        lucide.createIcons();
+                        if (this.$refs.paletteInput) this.$refs.paletteInput.focus();
+                    });
+                });
+            }
+        }
+    }
+</script>

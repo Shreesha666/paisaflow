@@ -1,0 +1,715 @@
+{% extends 'base.html' %}
+{% load currency_tags %}
+
+{% block title %}Executive Wealth & Expense Dashboard | PaisaFlow{% endblock %}
+
+{% block content %}
+<div class="space-y-5 pb-16 max-w-7xl mx-auto">
+
+    <!-- 1. COMPACT PAGE HEADER & ACTION BAR -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    Monthly Financial Overview
+                </h1>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400 border border-indigo-200/80 dark:border-indigo-800/50">
+                    {{ month_name }} {{ year }}
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Real-time liquidity, consumption pace, SIP wealth accumulation, and recurring commitments.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <form action="{% url 'tracker:recurring_generate' %}" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition">
+                    <i data-lucide="refresh-cw" class="h-3.5 w-3.5 text-indigo-500"></i>
+                    <span>Generate Bills</span>
+                </button>
+            </form>
+
+            <a href="{% url 'tracker:transactions' %}?year={{ year }}&month={{ month }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition">
+                <i data-lucide="arrow-left-right" class="h-3.5 w-3.5 text-slate-500"></i>
+                <span>Full Ledger</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- 2. EXECUTIVE 4-METRIC KPI STRIP (UNIFIED CASH FLOW & BUDGETS) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+        <!-- KPI 1: Consumption Spend + Top Category -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Monthly Consumption</span>
+                <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 flex items-center justify-center">
+                    <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                </span>
+            </div>
+            <div class="mt-2">
+                <div class="flex items-baseline justify-between gap-2">
+                    <div class="font-display text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white"
+                         :class="{ 'blur-xs select-none': privacyMode }">
+                        {{ analytics.consumption_spend|inr_currency }}
+                    </div>
+                    {% if analytics.spend_change_pct > 0 %}
+                        <span class="inline-flex items-center rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                            +{{ analytics.spend_change_pct }}%
+                        </span>
+                    {% elif analytics.spend_change_pct < 0 %}
+                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                            {{ analytics.spend_change_pct }}%
+                        </span>
+                    {% endif %}
+                </div>
+                <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    {% if analytics.top_spending_category %}
+                        <span class="flex items-center gap-1.5 truncate">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {{ analytics.top_spending_category.color }}"></span>
+                            <span class="truncate">Top: <strong class="text-slate-700 dark:text-slate-200">{{ analytics.top_spending_category.name }}</strong></span>
+                        </span>
+                        <span class="font-semibold shrink-0 ml-1">{{ analytics.top_spending_category.pct_of_spend }}%</span>
+                    {% else %}
+                        <span>{{ analytics.total_transactions_count }} transactions</span>
+                        <span>vs prev mo</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 2: Budget Health & Safe Daily Pace -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Monthly Budget Pace</span>
+                {% if analytics.budget_limit > 0 %}
+                    <span class="w-7 h-7 rounded-lg {% if analytics.remaining_budget < 0 %}bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400{% else %}bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400{% endif %} flex items-center justify-center">
+                        <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                    </span>
+                {% else %}
+                    <a href="{% url 'tracker:budgets' %}?year={{ year }}&month={{ month }}"
+                       class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        Set Cap &rarr;
+                    </a>
+                {% endif %}
+            </div>
+            <div class="mt-2">
+                {% if analytics.budget_limit > 0 %}
+                    <div class="font-display text-xl sm:text-2xl font-black tracking-tight {% if analytics.remaining_budget < 0 %}text-rose-600 dark:text-rose-400{% else %}text-slate-900 dark:text-white{% endif %}"
+                         :class="{ 'blur-xs select-none': privacyMode }">
+                        {{ analytics.remaining_budget|inr_currency }}
+                    </div>
+                    <div class="mt-2 space-y-1">
+                        <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-500 {% if analytics.budget_utilization_pct >= 100 %}bg-rose-500{% elif analytics.budget_utilization_pct >= analytics.budget_warning_threshold|default:80 %}bg-amber-500{% else %}bg-emerald-500{% endif %}"
+                                 style="width: {{ analytics.budget_utilization_pct|clamp_percent }}%;"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-400">
+                            <span>{{ analytics.budget_utilization_pct }}% of <span :class="{ 'blur-xs select-none': privacyMode }">{{ analytics.budget_limit|inr_currency }}</span></span>
+                            <span class="font-semibold text-slate-600 dark:text-slate-300" :class="{ 'blur-xs select-none': privacyMode }">{{ analytics.safe_to_spend_daily|inr_currency }}/d</span>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="font-display text-lg font-bold text-slate-400 dark:text-slate-500">
+                        No Cap Configured
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>{{ analytics.days_remaining }} days left in {{ month_abbr }}</span>
+                        <a href="{% url 'tracker:budgets' %}?year={{ year }}&month={{ month }}" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Configure</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- KPI 3: Investments & Wealth Building (with Savings Target Benchmark) -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Investments &amp; SIPs</span>
+                {% if analytics.savings_rate_pct > 0 %}
+                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+                        {{ analytics.savings_rate_pct }}% saved
+                    </span>
+                {% else %}
+                    <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center">
+                        <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+                    </span>
+                {% endif %}
+            </div>
+            <div class="mt-2">
+                <div class="font-display text-xl sm:text-2xl font-black tracking-tight text-emerald-600 dark:text-emerald-400"
+                     :class="{ 'blur-xs select-none': privacyMode }">
+                    {{ analytics.savings_total|inr_currency }}
+                </div>
+                {% if analytics.target_savings_amount > 0 %}
+                    <div class="mt-2 space-y-1">
+                        <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div class="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                                 style="width: {{ analytics.savings_goal_progress_pct|clamp_percent }}%;"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-400">
+                            <span>Goal ({{ analytics.target_savings_pct }}%): <span :class="{ 'blur-xs select-none': privacyMode }">{{ analytics.target_savings_amount|inr_compact }}</span></span>
+                            <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ analytics.savings_goal_progress_pct }}%</span>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Total Outflow</span>
+                        <strong class="text-slate-700 dark:text-slate-200" :class="{ 'blur-xs select-none': privacyMode }">{{ analytics.total_outflow|inr_currency }}</strong>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- KPI 4: Net Liquidity & Accounts -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Net Liquid Position</span>
+                <a href="{% url 'tracker:accounts' %}"
+                   class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    Accounts &rarr;
+                </a>
+            </div>
+            <div class="mt-2">
+                <div class="font-display text-xl sm:text-2xl font-black tracking-tight {% if analytics.accounts_overview.net_liquid_balance < 0 %}text-rose-600 dark:text-rose-400{% else %}text-slate-900 dark:text-white{% endif %}"
+                     :class="{ 'blur-xs select-none': privacyMode }">
+                    {{ analytics.accounts_overview.net_liquid_balance|inr_currency }}
+                </div>
+                <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Cash: <strong class="text-emerald-600 dark:text-emerald-400" :class="{ 'blur-xs select-none': privacyMode }">{{ analytics.accounts_overview.total_liquid_cash|inr_compact }}</strong></span>
+                    <span>Debt: <strong class="text-rose-600 dark:text-rose-400" :class="{ 'blur-xs select-none': privacyMode }">{{ analytics.accounts_overview.total_credit_debt|inr_compact }}</strong></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. PRIMARY ANALYTICS ROW: CATEGORY DONUT + DAILY SPEND PACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Category Allocation Donut (4 cols) -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Category Mix</h2>
+                    <p class="text-[11px] text-slate-400">{{ month_abbr }} outflow breakdown</p>
+                </div>
+                <span class="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                    {{ analytics.donut_chart_data.labels|length }} Active
+                </span>
+            </div>
+
+            {% if analytics.donut_chart_data.labels %}
+                <div class="my-3 flex flex-col justify-between flex-1">
+                    <div class="relative h-[180px] flex items-center justify-center">
+                        <canvas id="categoryDonutChart"></canvas>
+                        <!-- Center Ring Callout (Always centered inside ring) -->
+                        <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Outflow</span>
+                            <span class="font-display text-sm font-extrabold text-slate-900 dark:text-white mt-0.5"
+                                  :class="{ 'blur-xs select-none': privacyMode }">
+                                {{ analytics.total_outflow|inr_compact }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Clean Wrap Legend -->
+                    <div id="donutCustomLegend" class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-300"></div>
+                </div>
+            {% else %}
+                <div class="my-4 h-[220px] flex flex-col items-center justify-center text-center px-4">
+                    <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-2">
+                        <i data-lucide="pie-chart" class="w-5 h-5"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">No spending in {{ month_name }}</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Add an expense to see category allocation.</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Daily Cumulative Spend vs Budget Pace (8 cols) -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-8 flex flex-col justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Daily Spend Pace</h2>
+                    <p class="text-[11px] text-slate-400">Cumulative consumption across {{ month_name }} {{ year }}</p>
+                </div>
+                <div class="flex items-center gap-3 text-[11px] font-medium">
+                    <span class="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
+                        <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
+                        <span>Current</span>
+                    </span>
+                    <span class="flex items-center gap-1.5 text-slate-400">
+                        <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+                        <span>Budget Pace</span>
+                    </span>
+                    <span class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                        <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+                        <span>Prev Month</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="relative mt-3 h-[220px]">
+                <canvas id="dailyPaceChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. SECONDARY ANALYTICS ROW: 6-MONTH TREND + ACTIVE CATEGORY HEALTH -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- 6-Month Rolling Spend vs Savings (7 cols) -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-7 flex flex-col justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">6-Month Cash Outflow Trajectory</h2>
+                    <p class="text-[11px] text-slate-400">Monthly consumption spend vs SIPs &amp; investments</p>
+                </div>
+                <div class="flex items-center gap-3 text-[11px] font-medium">
+                    <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                        <span class="h-2.5 w-2.5 rounded-xs bg-indigo-500"></span>
+                        <span>Consumption</span>
+                    </span>
+                    <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                        <span class="h-2.5 w-2.5 rounded-xs bg-emerald-500"></span>
+                        <span>Savings &amp; SIPs</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="relative mt-3 h-[230px]">
+                <canvas id="rollingHistoryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Active Category Budget Health (5 cols - Only non-zero or capped categories) -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-5 flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+                <div>
+                    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Active Spending Buckets</h2>
+                    <p class="text-[11px] text-slate-400">Categories with spend or limits</p>
+                </div>
+                <a href="{% url 'tracker:budgets' %}?year={{ year }}&month={{ month }}"
+                   class="text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                    Adjust Caps &rarr;
+                </a>
+            </div>
+
+            <div class="mt-3.5 space-y-3.5 flex-1 max-h-[210px] overflow-y-auto pr-1">
+                {% for item in analytics.category_health_list %}
+                    {% if not item.is_savings and item.spent > 0 or not item.is_savings and item.budget %}
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background-color: {{ item.category.color }}"></span>
+                                <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">{{ item.category.name }}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                                <span class="font-bold text-slate-900 dark:text-white" :class="{ 'blur-xs select-none': privacyMode }">{{ item.spent|inr_currency }}</span>
+                                {% if item.budget %}
+                                    <span class="text-[11px] text-slate-400">/ {{ item.budget|inr_compact }}</span>
+                                {% else %}
+                                    <span class="rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">{{ item.share_pct }}%</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        {% if item.budget %}
+                            <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500 {% if item.status_color == 'rose' %}bg-rose-500{% elif item.status_color == 'amber' %}bg-amber-500{% else %}bg-emerald-500{% endif %}"
+                                     style="width: {{ item.utilization_pct|clamp_percent }}%;"></div>
+                            </div>
+                        {% else %}
+                            <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500 opacity-85"
+                                     style="width: {{ item.share_pct|clamp_percent }}%; background-color: {{ item.category.color }};"></div>
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                {% empty %}
+                    <div class="py-8 text-center">
+                        <p class="text-xs text-slate-400">No active spending categories this month.</p>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <!-- Summary Footer -->
+            <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                <span>
+                    Consumption: <strong class="text-slate-800 dark:text-slate-200" :class="{ 'blur-xs select-none': privacyMode }">{{ analytics.consumption_spend|inr_currency }}</strong>
+                </span>
+                {% if analytics.savings_total > 0 %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    SIPs: <span :class="{ 'blur-xs select-none': privacyMode }">{{ analytics.savings_total|inr_compact }}</span>
+                </span>
+                {% else %}
+                <a href="{% url 'tracker:budgets' %}?year={{ year }}&month={{ month }}" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    Set category caps
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. OPERATIONAL ACTIVITY ROW: RECENT LEDGER + RECURRING CHECKLIST -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Recent Transactions Table (7 cols) -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Recent Ledger Activity</h2>
+                    <p class="text-[11px] text-slate-400">Latest entries for {{ month_name }} {{ year }}</p>
+                </div>
+                <a href="{% url 'tracker:transactions' %}?year={{ year }}&month={{ month }}"
+                   class="text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                    View All &rarr;
+                </a>
+            </div>
+
+            <div class="mt-3 overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    <thead>
+                        <tr class="text-left text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <th class="pb-2">Date</th>
+                            <th class="pb-2">Merchant</th>
+                            <th class="pb-2">Category</th>
+                            <th class="pb-2 text-right">Amount</th>
+                            <th class="pb-2 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
+                        {% for exp in analytics.recent_transactions %}
+                        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                            <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} text-slate-500 whitespace-nowrap font-mono text-[11px]">{{ exp.date|date:"d M" }}</td>
+                            <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} font-medium text-slate-900 dark:text-slate-100">
+                                <div class="truncate max-w-[170px] font-semibold">{{ exp.title }}</div>
+                                {% if exp.payment_method %}
+                                    <span class="text-[10px] text-slate-400">{{ exp.payment_method.name }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} whitespace-nowrap">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                      style="background-color: {{ exp.category.color }}18; color: {{ exp.category.color }}">
+                                    {{ exp.category.name }}
+                                </span>
+                            </td>
+                            <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} text-right font-bold whitespace-nowrap {% if exp.category.type == 'SAVINGS' %}text-emerald-600 dark:text-emerald-400{% else %}text-slate-900 dark:text-white{% endif %}"
+                                :class="{ 'blur-xs select-none': privacyMode }">
+                                {{ exp.amount|inr_currency }}
+                            </td>
+                            <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} text-right whitespace-nowrap">
+                                <button @click="openEdit({{ exp.id }})"
+                                        class="p-1 rounded text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+                                        title="Edit">
+                                    <i data-lucide="pencil" class="h-3.5 w-3.5 inline"></i>
+                                </button>
+                                <form action="{% url 'tracker:expense_delete' exp.id %}" method="POST" class="inline" onsubmit="return confirm('Delete transaction {{ exp.title|escapejs }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="p-1 rounded text-slate-400 hover:text-rose-500" title="Delete">
+                                        <i data-lucide="trash-2" class="h-3.5 w-3.5 inline"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="py-8 text-center text-slate-400">
+                                No transactions recorded for {{ month_name }} {{ year }} yet.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Recurring Bills Checklist (5 cols) -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-5 flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+                <div>
+                    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Recurring Bills</h2>
+                    <p class="text-[11px] text-slate-400">Monthly fixed obligations &amp; SIPs</p>
+                </div>
+                <a href="{% url 'tracker:recurring' %}" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    Manage &rarr;
+                </a>
+            </div>
+
+            <div class="mt-3 space-y-2 flex-1 max-h-[360px] overflow-y-auto pr-1">
+                {% for rec in analytics.recurring_status_list %}
+                    <div class="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            {% if rec.is_generated %}
+                                <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400" title="Generated for this month">
+                                    <i data-lucide="check" class="h-3 w-3"></i>
+                                </span>
+                            {% else %}
+                                <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400" title="Pending generation">
+                                    <i data-lucide="clock" class="h-3 w-3"></i>
+                                </span>
+                            {% endif %}
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{{ rec.template.title }}</p>
+                                <p class="text-[10px] text-slate-400">Day {{ rec.template.day_of_month }}</p>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-slate-900 dark:text-white shrink-0 ml-2" :class="{ 'blur-xs select-none': privacyMode }">
+                            {{ rec.template.amount|inr_currency }}
+                        </span>
+                    </div>
+                {% empty %}
+                    <div class="py-8 text-center text-xs text-slate-400">
+                        No recurring templates configured yet.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{{ analytics.donut_chart_data|json_script:"donut-chart-data" }}
+{{ analytics.pace_chart_data|json_script:"pace-chart-data" }}
+{{ analytics.history_chart_data|json_script:"history-chart-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof Chart === 'undefined') {
+            console.error('Chart.js failed to load.');
+            return;
+        }
+
+        const donutData = JSON.parse(document.getElementById('donut-chart-data').textContent);
+        const paceData = JSON.parse(document.getElementById('pace-chart-data').textContent);
+        const historyData = JSON.parse(document.getElementById('history-chart-data').textContent);
+
+        let donutChart = null;
+        let paceChart = null;
+        let historyChart = null;
+
+        function getThemeColors() {
+            const isDark = document.documentElement.classList.contains('dark');
+            return {
+                isDark,
+                gridColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.05)',
+                textColor: isDark ? '#94A3B8' : '#64748B',
+                cardBg: isDark ? '#0F172A' : '#FFFFFF',
+            };
+        }
+
+        function formatCompactInr(val) {
+            if (val >= 10000000) return '₹' + (val / 10000000).toFixed(1) + 'Cr';
+            if (val >= 100000) return '₹' + (val / 100000).toFixed(1) + 'L';
+            if (val >= 1000) return '₹' + (val / 1000).toFixed(0) + 'k';
+            return '₹' + val;
+        }
+
+        function renderCharts() {
+            const { isDark, gridColor, textColor, cardBg } = getThemeColors();
+
+            if (donutChart) donutChart.destroy();
+            if (paceChart) paceChart.destroy();
+            if (historyChart) historyChart.destroy();
+
+            // 1. CATEGORY MIX DONUT
+            const donutCtx = document.getElementById('categoryDonutChart');
+            const legendContainer = document.getElementById('donutCustomLegend');
+            if (donutCtx && donutData.labels && donutData.labels.length > 0) {
+                donutChart = new Chart(donutCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: donutData.labels,
+                        datasets: [{
+                            data: donutData.values,
+                            backgroundColor: donutData.colors,
+                            borderWidth: 2,
+                            borderColor: cardBg,
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const val = ctx.raw || 0;
+                                        return ` ₹${Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+                if (legendContainer) {
+                    legendContainer.innerHTML = donutData.labels.map((label, i) => `
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${donutData.colors[i] || '#64748B'}"></span>
+                            <span class="whitespace-nowrap">${label}</span>
+                        </span>
+                    `).join('');
+                }
+            }
+
+            // 2. DAILY CUMULATIVE PACE LINE CHART
+            const paceCtx = document.getElementById('dailyPaceChart');
+            if (paceCtx && paceData.labels) {
+                const ctx2d = paceCtx.getContext('2d');
+                const indigoGrad = ctx2d.createLinearGradient(0, 0, 0, 220);
+                indigoGrad.addColorStop(0, 'rgba(99, 102, 241, 0.22)');
+                indigoGrad.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
+
+                paceChart = new Chart(paceCtx, {
+                    type: 'line',
+                    data: {
+                        labels: paceData.labels,
+                        datasets: [
+                            {
+                                label: 'Current Month',
+                                data: paceData.current,
+                                borderColor: '#4F46E5',
+                                backgroundColor: indigoGrad,
+                                fill: true,
+                                tension: 0.35,
+                                borderWidth: 2.5,
+                                pointRadius: 3,
+                                pointHoverRadius: 5,
+                                spanGaps: false
+                            },
+                            {
+                                label: 'Linear Budget Pace',
+                                data: paceData.linear_budget,
+                                borderColor: '#94A3B8',
+                                borderDash: [5, 5],
+                                tension: 0,
+                                borderWidth: 1.5,
+                                pointRadius: 0,
+                                fill: false
+                            },
+                            {
+                                label: 'Prev Month',
+                                data: paceData.previous,
+                                borderColor: '#10B981',
+                                borderDash: [3, 3],
+                                tension: 0.35,
+                                borderWidth: 1.5,
+                                pointRadius: 0,
+                                fill: false
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        if (ctx.raw === null || ctx.raw === undefined) return '';
+                                        return ` ${ctx.dataset.label}: ₹${Number(ctx.raw).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: textColor, font: { size: 10 }, maxTicksLimit: 10 }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: gridColor },
+                                ticks: {
+                                    color: textColor,
+                                    font: { size: 10 },
+                                    callback: formatCompactInr
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 3. 6-MONTH ROLLING BAR CHART
+            const historyCtx = document.getElementById('rollingHistoryChart');
+            if (historyCtx && historyData.labels) {
+                historyChart = new Chart(historyCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: historyData.labels,
+                        datasets: [
+                            {
+                                label: 'Consumption Spend',
+                                data: historyData.spend,
+                                backgroundColor: isDark ? '#6366F1' : '#4F46E5',
+                                borderRadius: 6,
+                                maxBarThickness: 28,
+                                barPercentage: 0.65,
+                                categoryPercentage: 0.65
+                            },
+                            {
+                                label: 'Savings & SIPs',
+                                data: historyData.savings,
+                                backgroundColor: '#10B981',
+                                borderRadius: 6,
+                                maxBarThickness: 28,
+                                barPercentage: 0.65,
+                                categoryPercentage: 0.65
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const val = ctx.raw || 0;
+                                        return ` ${ctx.dataset.label}: ₹${Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: textColor, font: { size: 11, family: 'Inter' } }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: gridColor },
+                                ticks: {
+                                    color: textColor,
+                                    font: { size: 10 },
+                                    callback: formatCompactInr
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        renderCharts();
+        window.addEventListener('theme-changed', () => renderCharts());
+    });
+</script>
+{% endblock %}

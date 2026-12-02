@@ -1,0 +1,278 @@
+{% load static currency_tags %}
+<!DOCTYPE html>
+<html lang="en" x-data="themeManager()" :class="{ 'dark': isDark }" class="h-full antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Personal Wealth & Expense Tracker{% endblock %}</title>
+
+    <!-- Branding Favicons -->
+    <link rel="icon" type="image/x-icon" href="{% static 'assets/branding/favicon/favicon.ico' %}">
+    <link rel="shortcut icon" type="image/x-icon" href="{% static 'assets/branding/favicon/favicon.ico' %}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'assets/branding/favicon/favicon-32x32.png' %}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{% static 'assets/branding/favicon/favicon-16x16.png' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'assets/branding/favicon/favicon-180x180.png' %}">
+
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+                        display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#F0FDF4',
+                            100: '#DCFCE7',
+                            500: '#10B981',
+                            600: '#059669',
+                            700: '#047857',
+                        },
+                        portal: {
+                            primary: '#4F46E5',
+                            primaryHover: '#4338CA',
+                            indigo: '#6366F1',
+                            accent: '#10B981',
+                            bg: '#F8FAFC',
+                            card: '#FFFFFF',
+                            border: '#E2E8F0',
+                            text: '#0F172A',
+                            muted: '#64748B',
+                            darkbg: '#0B0F19',
+                            darkcard: '#0F172A',
+                            darkborder: '#1E293B',
+                            darksubtle: '#1E293B'
+                        },
+                        fintech: {
+                            bg: '#F8FAFC',
+                            card: '#FFFFFF',
+                            border: '#E2E8F0',
+                            text: '#0F172A',
+                            muted: '#64748B',
+                            darkbg: '#0B0F19',
+                            darkcard: '#111827',
+                            darkborder: '#1F2937'
+                        }
+                    },
+                    boxShadow: {
+                        'subtle': '0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03)',
+                        'card': '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03)',
+                        'elevated': '0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+    <style>
+        [x-cloak] { display: none !important; }
+        body { font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+        /* Privacy Mode monetary blur (Tailwind v3 CDN lacks blur-xs) */
+        .privacy-mask,
+        .blur-xs {
+            filter: blur(6px);
+            -webkit-filter: blur(6px);
+            user-select: none;
+            transition: filter 0.15s ease;
+        }
+        /* Custom scrollbar for modern fintech look */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+        .dark ::-webkit-scrollbar-thumb { background: #334155; }
+    </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-[#0B0F19] dark:text-slate-100 font-sans"
+      x-data="globalApp()"
+      @keydown.window="handleGlobalShortcuts($event)">
+
+    <!-- Main Container -->
+    <div class="flex h-screen overflow-hidden">
+
+        <!-- Sidebar Navigation -->
+        {% include 'components/sidebar.html' %}
+
+        <!-- Content Area -->
+        <div class="flex flex-1 flex-col overflow-hidden">
+            <!-- Top Sticky Header -->
+            {% include 'components/header.html' %}
+
+            <!-- Dynamic Flash / Toast Notifications -->
+            {% include 'components/toast.html' %}
+
+            <!-- Main Page Scrollable Body -->
+            <main class="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <!-- Quick Add / Edit Expense Slide-Over Drawer -->
+    {% include 'components/expense_slideover.html' %}
+
+    <!-- Interactive Command Palette (⌘K) -->
+    {% include 'components/command_palette.html' %}
+
+    <script>
+        // Alpine Theme Store
+        function themeManager() {
+            const profileTheme = '{{ user_profile.theme_preference|default:"system"|escapejs }}';
+            const savedTheme = localStorage.getItem('tracker_theme');
+            const initialIsDark = savedTheme
+                ? savedTheme === 'dark'
+                : (profileTheme === 'dark' ? true : (profileTheme === 'light' ? false : window.matchMedia('(prefers-color-scheme: dark)').matches));
+
+            return {
+                isDark: initialIsDark,
+                toggleTheme() {
+                    this.isDark = !this.isDark;
+                    localStorage.setItem('tracker_theme', this.isDark ? 'dark' : 'light');
+                    if (this.isDark) {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+                    window.dispatchEvent(new CustomEvent('theme-changed', { detail: { isDark: this.isDark } }));
+                },
+                init() {
+                    if (this.isDark) {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+                }
+            }
+        }
+
+        // Global App State & Shortcuts
+        function globalApp() {
+            const privacyStorageKey = 'tracker_privacy_{{ user.id|default:"anon" }}';
+            const hasUserProfile = {% if user.is_authenticated and user_profile %}true{% else %}false{% endif %};
+            const profilePrivacy = {{ user_profile.privacy_mode|yesno:"true,false"|default:"false" }};
+            const savedPrivacy = localStorage.getItem(privacyStorageKey);
+
+            if (hasUserProfile) {
+                localStorage.setItem(privacyStorageKey, profilePrivacy ? 'true' : 'false');
+            }
+
+            const getCsrfToken = () => {
+                const input = document.querySelector('[name=csrfmiddlewaretoken]');
+                if (input && input.value) return input.value;
+                const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+                return match ? decodeURIComponent(match[1]) : '';
+            };
+
+            return {
+                privacyMode: hasUserProfile ? profilePrivacy : (savedPrivacy === 'true'),
+                slideOverOpen: false,
+                slideOverMode: 'create', // 'create' or 'edit'
+                editExpenseId: null,
+                mobileSidebarOpen: false,
+                commandPaletteOpen: false,
+                searchQuery: '{{ search_query|default:""|escapejs }}',
+                
+                togglePrivacy() {
+                    this.privacyMode = !this.privacyMode;
+                    localStorage.setItem(privacyStorageKey, this.privacyMode ? 'true' : 'false');
+
+                    // Keep Profile settings checkbox synchronized if currently open on page
+                    const profileCheckbox = document.querySelector('#id_privacy_mode, input[name="privacy_mode"]');
+                    if (profileCheckbox) {
+                        profileCheckbox.checked = this.privacyMode;
+                    }
+
+                    // Persist toggle to UserProfile so navigation & reloads stay synced
+                    if (hasUserProfile) {
+                        fetch("{% url 'tracker:api_toggle_privacy' %}", {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRFToken': getCsrfToken(),
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            body: JSON.stringify({ privacy_mode: this.privacyMode }),
+                        }).catch(() => {});
+                    }
+
+                    window.dispatchEvent(new CustomEvent('privacy-toggled', { detail: { privacyMode: this.privacyMode } }));
+                    this.$nextTick(() => lucide.createIcons());
+                },
+                openQuickAdd() {
+                    this.slideOverMode = 'create';
+                    this.editExpenseId = null;
+                    this.slideOverOpen = true;
+                    window.dispatchEvent(new CustomEvent('reset-quick-add'));
+                    this.$nextTick(() => {
+                        const input = document.getElementById('slideover-title');
+                        if (input) input.focus();
+                    });
+                },
+                openEdit(expenseId) {
+                    this.slideOverMode = 'edit';
+                    this.editExpenseId = expenseId;
+                    this.slideOverOpen = true;
+                    window.dispatchEvent(new CustomEvent('load-expense-for-edit', { detail: { id: expenseId } }));
+                },
+                closeSlideOver() {
+                    this.slideOverOpen = false;
+                },
+                openCommandPalette() {
+                    this.commandPaletteOpen = true;
+                    window.dispatchEvent(new CustomEvent('open-command-palette'));
+                },
+                closeCommandPalette() {
+                    this.commandPaletteOpen = false;
+                },
+                handleGlobalShortcuts(e) {
+                    // Ignore inside active inputs/textareas
+                    const tag = e.target.tagName.toLowerCase();
+                    const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+                    // Cmd/Ctrl + K: Open Command Palette
+                    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                        e.preventDefault();
+                        if (this.commandPaletteOpen) {
+                            this.closeCommandPalette();
+                        } else {
+                            this.openCommandPalette();
+                        }
+                    }
+                    // Pressing 'N' outside inputs opens Quick Add
+                    else if (!isInput && !this.commandPaletteOpen && (e.key === 'n' || e.key === 'N')) {
+                        e.preventDefault();
+                        this.openQuickAdd();
+                    }
+                    // Esc closes active overlay
+                    else if (e.key === 'Escape') {
+                        if (this.commandPaletteOpen) this.closeCommandPalette();
+                        else if (this.slideOverOpen) this.closeSlideOver();
+                    }
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+        });
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

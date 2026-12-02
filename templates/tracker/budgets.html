@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% load currency_tags %}
+
+{% block title %}Budget Planner & Caps | PaisaFlow{% endblock %}
+
+{% block content %}
+<div class="space-y-6 pb-12" x-data="budgetPlanner()">
+
+    <!-- Header & Action Row -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Monthly Budget Planner
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                Allocate financial limits and prevent overspending for {{ month_name }} {{ year }}.
+            </p>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <!-- 1-Click Copy Previous Month's Budgets -->
+            <form action="{% url 'tracker:budget_copy_previous' %}" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                <button type="submit"
+                        onclick="return confirm('Clone all category caps from previous month into {{ month_name }} {{ year }}?');"
+                        class="inline-flex items-center space-x-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition">
+                    <i data-lucide="copy" class="h-4 w-4 text-slate-500"></i>
+                    <span>Copy Previous Month's Budgets</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Summary KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <!-- Overall Cap -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#111827]">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Target Monthly Limit</span>
+            <div class="mt-2 font-display text-2xl font-extrabold text-slate-900 dark:text-white" :class="{ 'privacy-mask': privacyMode }">
+                {{ overall_limit_val|inr_currency }}
+            </div>
+            <div class="mt-1 text-xs text-slate-400">
+                Overall spending envelope
+            </div>
+        </div>
+
+        <!-- Allocated to Categories -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#111827]">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Allocated to Categories</span>
+            <div class="mt-2 font-display text-2xl font-extrabold text-indigo-600 dark:text-indigo-400" :class="{ 'privacy-mask': privacyMode }">
+                {{ total_allocated_category_caps|inr_currency }}
+            </div>
+            <div class="mt-1 text-xs text-slate-400">
+                Sum of itemized limits
+            </div>
+        </div>
+
+        <!-- Actual Month Spend -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#111827]">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Actual Outflow to Date</span>
+            <div class="mt-2 font-display text-2xl font-extrabold text-slate-900 dark:text-white" :class="{ 'privacy-mask': privacyMode }">
+                {{ total_actual_spend|inr_currency }}
+            </div>
+            <div class="mt-1 text-xs text-slate-400">
+                {% if overall_limit_val > 0 %}
+                    {{ total_actual_spend|percentage:overall_limit_val }}% of total monthly ceiling
+                {% else %}
+                    No ceiling defined
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- BUDGET CONFIGURATION FORM -->
+    <form method="POST" action="{% url 'tracker:budgets' %}?year={{ year }}&month={{ month }}">
+        {% csrf_token %}
+
+        <div class="rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-[#111827] overflow-hidden">
+            <div class="border-b border-slate-100 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/40 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Monthly Allocation Limits</h2>
+                    <p class="text-xs text-slate-500">Edit values and save to adjust warning thresholds.</p>
+                </div>
+                <button type="submit"
+                        class="inline-flex items-center space-x-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 focus:outline-none active:scale-95 transition">
+                    <i data-lucide="check" class="h-4 w-4"></i>
+                    <span>Save All Budgets</span>
+                </button>
+            </div>
+
+            <!-- Overall Limit Field Row -->
+            <div class="px-6 py-5 border-b border-slate-100 dark:border-slate-800 bg-emerald-50/20 dark:bg-emerald-950/20">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="text-sm font-bold text-slate-900 dark:text-white">Overall Monthly Limit (All Categories)</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Total consumption spend threshold before global alerts trigger.</p>
+                    </div>
+                    <div class="w-full sm:w-64">
+                        <div class="relative rounded-lg shadow-2xs">
+                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 text-sm font-bold">₹</span>
+                            <input type="number"
+                                   step="100"
+                                   name="overall_limit"
+                                   value="{{ overall_budget.limit_amount|default:'' }}"
+                                   placeholder="e.g. 80000"
+                                   class="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-2 text-sm font-bold text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category Specific Caps Table -->
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    <thead class="bg-slate-50/50 dark:bg-slate-800/30 text-slate-500 uppercase font-semibold text-[11px]">
+                        <tr>
+                            <th class="py-3 px-6 text-left">Category</th>
+                            <th class="py-3 px-4 text-left">Actual Spent</th>
+                            <th class="py-3 px-4 text-left">Budget Utilization</th>
+                            <th class="py-3 px-6 text-right w-64">Budget Limit (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                        {% for row in category_budget_rows %}
+                        <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/20 transition-colors">
+                            <!-- Category Name & Color -->
+                            <td class="py-4 px-6 whitespace-nowrap">
+                                <div class="flex items-center space-x-2.5">
+                                    <span class="h-3 w-3 rounded-full flex-shrink-0" style="background-color: {{ row.category.color }}"></span>
+                                    <div>
+                                        <span class="font-bold text-slate-900 dark:text-white text-sm">{{ row.category.name }}</span>
+                                        <p class="text-[11px] text-slate-400 truncate max-w-xs">{{ row.category.description }}</p>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Spent to date -->
+                            <td class="py-4 px-4 whitespace-nowrap font-bold text-slate-800 dark:text-slate-200" :class="{ 'privacy-mask': privacyMode }">
+                                {{ row.spent|inr_currency }}
+                            </td>
+
+                            <!-- Utilization Bar -->
+                            <td class="py-4 px-4 whitespace-nowrap min-w-[200px]">
+                                {% if row.limit %}
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between text-[11px]">
+                                            <span class="{% if row.util_pct >= 100 %}text-rose-600 font-bold{% elif row.util_pct >= budget_warning_threshold|default:80 %}text-amber-600 font-bold{% else %}text-emerald-600{% endif %}">
+                                                {{ row.util_pct }}%
+                                            </span>
+                                            <span class="text-slate-400" :class="{ 'privacy-mask': privacyMode }">
+                                                {% if row.remaining < 0 %}
+                                                    Over by {{ row.remaining|inr_currency }}
+                                                {% else %}
+                                                    {{ row.remaining|inr_currency }} left
+                                                {% endif %}
+                                            </span>
+                                        </div>
+                                        <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                            <div class="h-full rounded-full transition-all {% if row.util_pct >= 100 %}bg-rose-500{% elif row.util_pct >= budget_warning_threshold|default:80 %}bg-amber-500{% else %}bg-emerald-500{% endif %}"
+                                                 style="width: {{ row.util_pct|clamp_percent }}%;"></div>
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <span class="text-slate-400 italic text-[11px]">Uncapped</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Input for Budget Cap -->
+                            <td class="py-4 px-6 text-right whitespace-nowrap">
+                                <div class="relative inline-block w-44">
+                                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-slate-400 text-xs">₹</span>
+                                    <input type="number"
+                                           step="500"
+                                           name="category_limit_{{ row.category.id }}"
+                                           value="{{ row.limit|default:'' }}"
+                                           placeholder="No limit"
+                                           class="w-full rounded-lg border border-slate-300 bg-white pl-6 pr-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footer Save Bar -->
+            <div class="border-t border-slate-100 px-6 py-4 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/30 flex items-center justify-end">
+                <button type="submit"
+                        class="inline-flex items-center space-x-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 focus:outline-none active:scale-95 transition">
+                    <i data-lucide="check" class="h-4 w-4"></i>
+                    <span>Save All Budgets</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+</div>
+
+<script>
+    function budgetPlanner() {
+        return {}
+    }
+</script>
+{% endblock %}

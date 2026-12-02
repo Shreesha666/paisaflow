@@ -1,0 +1,226 @@
+{% extends 'base.html' %}
+{% load currency_tags %}
+
+{% block title %}{{ account.name }} Passbook | PaisaFlow{% endblock %}
+
+{% block content %}
+<div class="space-y-5 pb-16 max-w-7xl mx-auto">
+
+    <!-- 1. BREADCRUMB & HEADER -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                <a href="{% url 'tracker:accounts' %}?year={{ year }}&month={{ month }}" class="hover:text-indigo-600 dark:hover:text-indigo-400 font-medium inline-flex items-center gap-1">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                    <span>Accounts &amp; Credit Cards</span>
+                </a>
+                <span>/</span>
+                <span class="font-semibold text-slate-700 dark:text-slate-200">Passbook</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-2xs shrink-0"
+                     style="background-color: {{ account.color_hex|default:'#4F46E5' }};">
+                    <i data-lucide="{{ account.icon_name|default:'landmark' }}" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                            {{ account.name }}
+                        </h1>
+                        {% if account.last_four %}
+                        <span class="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                            •••• {{ account.last_four }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        {{ account.institution|default:account.get_account_type_display }} &bull; Chronological running ledger
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <a href="{% url 'tracker:accounts' %}?year={{ year }}&month={{ month }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition">
+                <i data-lucide="wallet-cards" class="w-3.5 h-3.5 text-indigo-500"></i>
+                <span>All Accounts</span>
+            </a>
+            <button type="button"
+                    @click="openQuickAdd()"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-indigo-500 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Record Entry</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. COMPACT 4-METRIC PASSBOOK SUMMARY STRIP -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                {% if passbook.is_credit_card %}Opening Debt{% else %}Opening Balance{% endif %}
+            </span>
+            <div class="font-display text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1"
+                 :class="{ 'blur-xs select-none': privacyMode }">
+                {{ passbook.opening_balance|inr_currency }}
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                {% if passbook.is_credit_card %}Total Card Charges{% else %}Total Outflows{% endif %}
+            </span>
+            <div class="font-display text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400 mt-1"
+                 :class="{ 'blur-xs select-none': privacyMode }">
+                {{ passbook.total_debits|inr_currency }}
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                {% if passbook.is_credit_card %}Total Bill Payments{% else %}Total Inflows{% endif %}
+            </span>
+            <div class="font-display text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1"
+                 :class="{ 'blur-xs select-none': privacyMode }">
+                {{ passbook.total_credits|inr_currency }}
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                {% if passbook.is_credit_card %}Current Outstanding{% else %}Live Balance{% endif %}
+            </span>
+            <div class="font-display text-lg sm:text-xl font-black mt-1 {% if passbook.is_credit_card %}text-rose-600 dark:text-rose-400{% else %}text-indigo-600 dark:text-indigo-400{% endif %}"
+                 :class="{ 'blur-xs select-none': privacyMode }">
+                {{ passbook.closing_balance|inr_currency }}
+            </div>
+        </div>
+    </div>
+
+    {% if cycle_summary %}
+    <!-- CREDIT CARD CYCLE BAR -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div class="flex flex-wrap items-center gap-5">
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Credit Limit</span>
+                <span class="font-display font-bold text-slate-900 dark:text-white" :class="{ 'privacy-mask': privacyMode }">{{ cycle_summary.credit_limit|inr_currency }}</span>
+            </div>
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Available Credit</span>
+                <span class="font-display font-bold text-emerald-600 dark:text-emerald-400" :class="{ 'privacy-mask': privacyMode }">{{ cycle_summary.available_credit|inr_currency }}</span>
+            </div>
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Last Billed</span>
+                <span class="font-display font-bold text-slate-900 dark:text-white" :class="{ 'privacy-mask': privacyMode }">{{ cycle_summary.billed_statement_amount|inr_currency }}</span>
+            </div>
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Unbilled Spend</span>
+                <span class="font-display font-bold text-indigo-600 dark:text-indigo-400" :class="{ 'privacy-mask': privacyMode }">{{ cycle_summary.unbilled_spend|inr_currency }}</span>
+            </div>
+        </div>
+        <div class="text-right">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Utilization</span>
+            <span class="font-display font-bold {% if cycle_summary.utilization_status == 'rose' %}text-rose-600{% elif cycle_summary.utilization_status == 'amber' %}text-amber-600{% else %}text-emerald-600{% endif %}">
+                {{ cycle_summary.utilization_pct }}% &bull; Due {{ cycle_summary.next_due_date|date:"d M Y" }}
+            </span>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 3. FILTER BAR & RUNNING PASSBOOK TABLE -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <!-- Filter Pills -->
+            <div class="flex items-center gap-1.5 overflow-x-auto">
+                <a href="?type=all{% if passbook_query %}&q={{ passbook_query|urlencode }}{% endif %}"
+                   class="px-3 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap {% if entry_filter == 'all' %}bg-indigo-600 text-white{% else %}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{% endif %}">
+                    All ({{ passbook.total_count }})
+                </a>
+                <a href="?type=expenses{% if passbook_query %}&q={{ passbook_query|urlencode }}{% endif %}"
+                   class="px-3 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap {% if entry_filter == 'expenses' %}bg-indigo-600 text-white{% else %}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{% endif %}">
+                    {% if passbook.is_credit_card %}Card Charges{% else %}Expenses{% endif %}
+                </a>
+                <a href="?type=inflows{% if passbook_query %}&q={{ passbook_query|urlencode }}{% endif %}"
+                   class="px-3 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap {% if entry_filter == 'inflows' %}bg-indigo-600 text-white{% else %}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{% endif %}">
+                    {% if passbook.is_credit_card %}Bill Payments{% else %}Inflows &amp; Deposits{% endif %}
+                </a>
+                <a href="?type=transfers{% if passbook_query %}&q={{ passbook_query|urlencode }}{% endif %}"
+                   class="px-3 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap {% if entry_filter == 'transfers' %}bg-indigo-600 text-white{% else %}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{% endif %}">
+                    Transfers &amp; Settlements
+                </a>
+            </div>
+
+            <!-- Search Input -->
+            <form method="GET" class="relative w-full sm:w-64">
+                <input type="hidden" name="type" value="{{ entry_filter }}">
+                <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"></i>
+                <input type="text"
+                       name="q"
+                       value="{{ passbook_query }}"
+                       placeholder="Search particulars or ref..."
+                       class="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <thead class="bg-slate-50/70 dark:bg-slate-800/40 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <tr>
+                        <th class="py-2.5 px-4 text-left">Date</th>
+                        <th class="py-2.5 px-3 text-left">Particulars</th>
+                        <th class="py-2.5 px-3 text-left">Type</th>
+                        <th class="py-2.5 px-3 text-left">Reference</th>
+                        <th class="py-2.5 px-3 text-right">Debit (₹)</th>
+                        <th class="py-2.5 px-3 text-right">Credit (₹)</th>
+                        <th class="py-2.5 px-4 text-right">
+                            {% if passbook.is_credit_card %}Running Debt{% else %}Running Balance{% endif %}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                    {% for row in passbook.entries %}
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                        <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} px-4 whitespace-nowrap font-mono text-[11px] text-slate-500">
+                            {{ row.date|date:"d M Y" }}
+                        </td>
+                        <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} px-3">
+                            <div class="font-semibold text-slate-900 dark:text-slate-100">{{ row.title }}</div>
+                            <span class="text-[10px] text-slate-400">{{ row.subtitle }}</span>
+                        </td>
+                        <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} px-3 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                  style="background-color: {{ row.badge_color }}18; color: {{ row.badge_color }}">
+                                {{ row.badge }}
+                            </span>
+                        </td>
+                        <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} px-3 font-mono text-[11px] text-slate-400">
+                            {{ row.reference|default:"—" }}
+                        </td>
+                        <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} px-3 text-right font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap"
+                            :class="{ 'blur-xs select-none': privacyMode }">
+                            {% if row.debit > 0 %}-{{ row.debit|inr_currency }}{% else %}—{% endif %}
+                        </td>
+                        <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} px-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap"
+                            :class="{ 'blur-xs select-none': privacyMode }">
+                            {% if row.credit > 0 %}+{{ row.credit|inr_currency }}{% else %}—{% endif %}
+                        </td>
+                        <td class="{% if user_profile.table_density == 'compact' %}py-1.5{% else %}py-2.5{% endif %} px-4 text-right font-display font-bold text-slate-900 dark:text-white whitespace-nowrap"
+                            :class="{ 'blur-xs select-none': privacyMode }">
+                            {{ row.running_balance|inr_currency }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="py-12 text-center text-slate-400">
+                            No statement entries match your filter for this account yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

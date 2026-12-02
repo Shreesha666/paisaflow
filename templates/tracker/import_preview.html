@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% load currency_tags %}
+
+{% block title %}Review & Confirm Statement Import | PaisaFlow{% endblock %}
+
+{% block content %}
+<div class="space-y-6 pb-12" x-data="importReview()">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Review Statement Import
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                {{ preview_items|length }} parsed transactions with auto-suggested categories. Adjust as needed.
+            </p>
+        </div>
+
+        <div class="flex items-center space-x-2">
+            <a href="{% url 'tracker:import_export' %}"
+               class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                Cancel
+            </a>
+            <button type="submit"
+                    form="import-confirm-form"
+                    class="inline-flex items-center space-x-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 active:scale-95 transition">
+                <i data-lucide="check" class="h-4 w-4"></i>
+                <span>Commit Transactions to Ledger</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Confirmation Form -->
+    <form id="import-confirm-form" method="POST" action="{% url 'tracker:import_export' %}">
+        {% csrf_token %}
+        <input type="hidden" name="commit_import" value="1">
+        <input type="hidden" name="row_count" value="{{ preview_items|length }}">
+
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-[#111827]">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    <thead class="bg-slate-50/70 dark:bg-slate-800/40 font-semibold text-slate-500 dark:text-slate-400 uppercase text-[11px]">
+                        <tr>
+                            <th class="py-3 pl-4 pr-2 text-left w-8">
+                                <input type="checkbox"
+                                       checked
+                                       @change="toggleAll($event)"
+                                       class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800">
+                            </th>
+                            <th class="py-3 px-3 text-left">Date</th>
+                            <th class="py-3 px-3 text-left">Merchant / Narrative</th>
+                            <th class="py-3 px-3 text-left w-52">Suggested Category</th>
+                            <th class="py-3 px-3 text-left w-44">Payment Rail</th>
+                            <th class="py-3 pr-4 pl-3 text-right">Amount (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                        {% for item in preview_items %}
+                        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/20">
+                            <!-- Checkbox -->
+                            <td class="py-3 pl-4 pr-2">
+                                <input type="checkbox"
+                                       name="include_{{ forloop.counter0 }}"
+                                       value="1"
+                                       checked
+                                       class="import-row-check h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800">
+                            </td>
+
+                            <!-- Date Input -->
+                            <td class="py-3 px-3 whitespace-nowrap">
+                                <input type="date"
+                                       name="date_{{ forloop.counter0 }}"
+                                       value="{{ item.date|date:'Y-m-d' }}"
+                                       class="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            </td>
+
+                            <!-- Title Input -->
+                            <td class="py-3 px-3">
+                                <input type="text"
+                                       name="title_{{ forloop.counter0 }}"
+                                       value="{{ item.title }}"
+                                       class="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white font-semibold">
+                            </td>
+
+                            <!-- Category Select -->
+                            <td class="py-3 px-3 whitespace-nowrap">
+                                <select name="category_{{ forloop.counter0 }}"
+                                        class="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                    {% for cat in categories %}
+                                        <option value="{{ cat.id }}" {% if item.suggested_category and item.suggested_category.id == cat.id %}selected{% endif %}>
+                                            {{ cat.name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+
+                            <!-- Payment Method Select -->
+                            <td class="py-3 px-3 whitespace-nowrap">
+                                <select name="payment_method_{{ forloop.counter0 }}"
+                                        class="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                    <option value="">Auto / Default</option>
+                                    {% for pm in payment_methods %}
+                                        <option value="{{ pm.id }}" {% if default_payment_method and default_payment_method.id == pm.id %}selected{% endif %}>
+                                            {{ pm.name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+
+                            <!-- Amount Input -->
+                            <td class="py-3 pr-4 pl-3 text-right whitespace-nowrap">
+                                <input type="number"
+                                       step="0.01"
+                                       name="amount_{{ forloop.counter0 }}"
+                                       value="{{ item.amount }}"
+                                       class="w-24 text-right rounded border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Bottom Action Footer -->
+            <div class="border-t border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40 flex items-center justify-end space-x-3">
+                <a href="{% url 'tracker:import_export' %}"
+                   class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="inline-flex items-center space-x-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 active:scale-95 transition">
+                    <i data-lucide="check" class="h-4 w-4"></i>
+                    <span>Commit All Selected Rows</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+</div>
+
+<script>
+    function importReview() {
+        return {
+            toggleAll(e) {
+                const checked = e.target.checked;
+                document.querySelectorAll('.import-row-check').forEach(cb => cb.checked = checked);
+            }
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,1023 @@
+{% extends 'base.html' %}
+{% load currency_tags %}
+
+{% block title %}Accounts & Cards | PaisaFlow{% endblock %}
+
+{% block content %}
+<div class="space-y-5 pb-16" x-data="accountsManager()">
+
+    <!-- 1. COMPACT PAGE HEADER & QUICK ACTIONS -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    Accounts & Credit Cards
+                </h1>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/50">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Live Balances
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Real-time bank balances, credit card utilization, billing cycles, and net liquidity.
+            </p>
+        </div>
+
+        <!-- Quick Action Buttons (Compact Height) -->
+        <div class="flex flex-wrap items-center gap-2">
+            <button @click="openDepositModal()"
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-emerald-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition">
+                <i data-lucide="arrow-down-left" class="h-3.5 w-3.5 text-emerald-500"></i>
+                <span>+ Deposit</span>
+            </button>
+
+            <button @click="openTransferModal()"
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition">
+                <i data-lucide="arrow-left-right" class="h-3.5 w-3.5 text-indigo-500"></i>
+                <span>Transfer</span>
+            </button>
+
+            <button @click="openAccountCreateModal()"
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 text-white px-3.5 py-1.5 text-xs font-bold shadow-xs shadow-indigo-500/20 hover:bg-indigo-500 active:scale-95 transition">
+                <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                <span>+ New Account</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. COMPACT EXECUTIVE STATS STRIP (1 ROW, HEIGHT ~85px) -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        
+        <!-- Metric 1: Net Liquid Position -->
+        <div class="rounded-xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Net Position</span>
+                {% if net_liquid_balance >= 0 %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.2 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+                    <i data-lucide="shield-check" class="w-2.5 h-2.5"></i> Solvent
+                </span>
+                {% else %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-1.5 py-0.2 text-[9px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-400">
+                    Deficit
+                </span>
+                {% endif %}
+            </div>
+            <div class="mt-1.5">
+                <div class="font-display text-lg sm:text-xl font-black tracking-tight {% if net_liquid_balance < 0 %}text-rose-600 dark:text-rose-400{% else %}text-slate-900 dark:text-white{% endif %}"
+                     :class="{ 'blur-xs select-none': privacyMode }">
+                    {{ net_liquid_balance|inr_currency }}
+                </div>
+                <span class="text-[10px] text-slate-400 block mt-0.5 truncate">Liquid cash minus debt</span>
+            </div>
+        </div>
+
+        <!-- Metric 2: Total Liquid Cash -->
+        <div class="rounded-xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Liquid Cash</span>
+                <span class="w-5 h-5 rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center">
+                    <i data-lucide="landmark" class="w-3 h-3"></i>
+                </span>
+            </div>
+            <div class="mt-1.5">
+                <div class="font-display text-lg sm:text-xl font-black tracking-tight text-emerald-600 dark:text-emerald-400"
+                     :class="{ 'blur-xs select-none': privacyMode }">
+                    {{ total_liquid_cash|inr_currency }}
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-400 mt-0.5">
+                    <span>{{ bank_count }} Banks • {{ cash_count }} Cash</span>
+                    <button @click="openDepositModal()" class="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">+ Add</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 3: Credit Card Debt -->
+        <div class="rounded-xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Card Debt</span>
+                <span class="w-5 h-5 rounded-md bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center">
+                    <i data-lucide="credit-card" class="w-3 h-3"></i>
+                </span>
+            </div>
+            <div class="mt-1.5">
+                <div class="font-display text-lg sm:text-xl font-black tracking-tight text-rose-600 dark:text-rose-400"
+                     :class="{ 'blur-xs select-none': privacyMode }">
+                    {{ total_credit_debt|inr_currency }}
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-400 mt-0.5">
+                    <span>{{ card_count }} Active Cards</span>
+                    {% if card_count > 0 %}
+                    <button @click="openPayCardModal()" class="text-rose-600 dark:text-rose-400 font-semibold hover:underline">Pay Bill</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 4: Managed Accounts Total -->
+        <div class="rounded-xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Rails</span>
+                <span class="w-5 h-5 rounded-md bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 flex items-center justify-center">
+                    <i data-lucide="wallet-cards" class="w-3 h-3"></i>
+                </span>
+            </div>
+            <div class="mt-1.5">
+                <div class="font-display text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white">
+                    {{ total_accounts_count }} Accounts
+                </div>
+                <span class="text-[10px] text-slate-400 block mt-0.5">100% active in ledger</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 3. COMPACT SEGMENTED FILTER TABS -->
+    <div class="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-2.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto">
+            <button @click="activeTab = 'all'"
+                    type="button"
+                    class="px-3 py-1 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
+                    :class="activeTab === 'all' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'">
+                All ({{ total_accounts_count }})
+            </button>
+            <button @click="activeTab = 'cards'"
+                    type="button"
+                    class="px-3 py-1 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
+                    :class="activeTab === 'cards' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'">
+                Credit Cards ({{ card_count }})
+            </button>
+            <button @click="activeTab = 'banks'"
+                    type="button"
+                    class="px-3 py-1 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
+                    :class="activeTab === 'banks' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'">
+                Banks & Cash ({{ liquid_accounts_count }})
+            </button>
+            <button @click="activeTab = 'transfers'"
+                    type="button"
+                    class="px-3 py-1 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
+                    :class="activeTab === 'transfers' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'">
+                Transfers ({{ recent_transfers|length }})
+            </button>
+        </div>
+
+        <span class="hidden sm:inline-flex text-[11px] text-slate-400 font-medium">
+            Click any account to edit or record transfers
+        </span>
+    </div>
+
+    <!-- 4. CREDIT CARDS SECTION: COMPACT FINTECH CARD TILES (3-COLUMN GRID) -->
+    <div x-show="activeTab === 'all' || activeTab === 'cards'" class="space-y-3.5">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-violet-500"></span>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    Credit Cards & Billing Cycles
+                </h2>
+            </div>
+            <span class="text-xs text-slate-400">
+                Total Debt: <strong class="text-rose-500">{{ total_credit_debt|inr_currency }}</strong>
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {% for card in credit_cards %}
+            <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs hover:shadow-md transition-all dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between overflow-hidden">
+                
+                <!-- Compact Digital Card Header -->
+                <div class="p-4 text-white relative overflow-hidden"
+                     style="background: linear-gradient(135deg, {{ card.account.color_hex|default:'#0F172A' }}ee, #0F172A);">
+                    
+                    <div class="flex items-start justify-between relative z-10">
+                        <div>
+                            <span class="text-[9px] font-mono uppercase tracking-widest text-slate-300 block opacity-90">
+                                {{ card.account.institution|default:"Credit Card" }}
+                            </span>
+                            <a href="{% url 'tracker:account_detail' card.account.id %}?year={{ year }}&month={{ month }}"
+                               class="font-display font-bold text-sm text-white tracking-tight mt-0.5 truncate max-w-[200px] block hover:underline">
+                                {{ card.account.name }}
+                            </a>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <span class="h-4 w-6 rounded bg-amber-300/80 border border-amber-200/40 flex items-center justify-center shadow-xs">
+                                <span class="w-2 h-1 bg-amber-800/30 rounded-xs"></span>
+                            </span>
+                            <button type="button"
+                                    @click="openAccountEditModal({{ card.account.id }})"
+                                    class="p-1 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition"
+                                    title="Edit Card">
+                                <i data-lucide="pencil" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 flex items-center justify-between text-[11px] font-mono text-slate-200 relative z-10">
+                        <span>•••• {{ card.account.last_four|default:"8821" }}</span>
+                        <span class="text-[10px] text-slate-300">Stmt: Day {{ card.account.statement_day|default:"1" }}</span>
+                    </div>
+                </div>
+
+                <!-- Card Body: Outstanding, Utilization & Cycle -->
+                <div class="p-4 space-y-3.5">
+                    
+                    <!-- Outstanding vs Limit -->
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Current Outstanding</span>
+                            <div class="font-display text-xl font-black text-rose-600 dark:text-rose-400 mt-0.5"
+                                 :class="{ 'blur-xs select-none': privacyMode }">
+                                {{ card.current_outstanding|inr_currency }}
+                            </div>
+                        </div>
+
+                        <div class="text-right">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Limit</span>
+                            <div class="font-display text-sm font-bold text-slate-700 dark:text-slate-300 mt-0.5">
+                                {{ card.credit_limit|inr_currency }}
+                            </div>
+                            <span class="text-[10px] text-slate-400">Avail: <strong class="text-emerald-600 dark:text-emerald-400">{{ card.available_credit|inr_currency }}</strong></span>
+                        </div>
+                    </div>
+
+                    <!-- Utilization Meter (Slim 4px) -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-[10px] font-semibold">
+                            <span class="{% if card.utilization_status == 'rose' %}text-rose-600 dark:text-rose-400{% elif card.utilization_status == 'amber' %}text-amber-600 dark:text-amber-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">
+                                {{ card.utilization_pct }}% Utilized
+                            </span>
+                            <span class="text-slate-400">&lt;30% Optimal</span>
+                        </div>
+                        <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div class="h-full rounded-full transition-all {% if card.utilization_status == 'rose' %}bg-rose-500{% elif card.utilization_status == 'amber' %}bg-amber-500{% else %}bg-emerald-500{% endif %}"
+                                 style="width: {{ card.utilization_pct|clamp_percent }}%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Statement Breakdown Pods -->
+                    <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+                        <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                            <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 block">Last Billed</span>
+                            <span class="font-display text-sm font-bold text-slate-900 dark:text-white block mt-0.5"
+                                  :class="{ 'blur-xs select-none': privacyMode }">
+                                {{ card.billed_statement_amount|inr_currency }}
+                            </span>
+                        </div>
+                        <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                            <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 block">Unbilled Spend</span>
+                            <span class="font-display text-sm font-bold text-slate-900 dark:text-white block mt-0.5"
+                                  :class="{ 'blur-xs select-none': privacyMode }">
+                                {{ card.unbilled_spend|inr_currency }}
+                            </span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Footer: Due Countdown & Pay Button -->
+                <div class="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs bg-slate-50/50 dark:bg-slate-800/20">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Due {{ card.next_due_date|date:"d M" }}</span>
+                        {% if card.is_due_soon %}
+                        <span class="rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300 animate-pulse">
+                            {{ card.days_until_due }}d left
+                        </span>
+                        {% elif card.is_overdue %}
+                        <span class="rounded-full bg-rose-100 px-1.5 py-0.2 text-[9px] font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                            Overdue!
+                        </span>
+                        {% else %}
+                        <span class="text-[10px] text-slate-400">({{ card.days_until_due }}d)</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <a href="{% url 'tracker:account_detail' card.account.id %}?year={{ year }}&month={{ month }}"
+                           class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition">
+                            <i data-lucide="book-open" class="w-3 h-3 text-indigo-500"></i>
+                            <span>Passbook</span>
+                        </a>
+                        <button type="button"
+                                @click="openPayCardModal({{ card.account.id }}, '{{ card.billed_statement_amount }}')"
+                                class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1 text-[11px] font-bold text-white shadow-2xs active:scale-95 transition">
+                            <i data-lucide="check" class="w-3 h-3"></i>
+                            <span>Pay Bill</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+            {% empty %}
+            <div class="col-span-full rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center">
+                <i data-lucide="credit-card" class="w-6 h-6 mx-auto text-slate-400 mb-1.5"></i>
+                <p class="font-bold text-xs text-slate-900 dark:text-white">No Credit Cards Configured</p>
+                <button @click="openAccountCreateModal()" class="mt-2.5 px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">
+                    + Add Card
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 5. BANK ACCOUNTS & LIQUID CASH (COMPACT 3-COL GRID) -->
+    <div x-show="activeTab === 'all' || activeTab === 'banks'" class="space-y-3.5">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    Bank Accounts & Liquid Reserves
+                </h2>
+            </div>
+            <span class="text-xs text-slate-400">
+                Total: <strong class="text-slate-700 dark:text-slate-200">{{ total_liquid_cash|inr_currency }}</strong>
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <!-- Bank Accounts Loop -->
+            {% for item in bank_accounts %}
+            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs hover:shadow-md transition-all dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+                <div>
+                    <!-- Bank Header -->
+                    <div class="flex items-start justify-between gap-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-white shadow-2xs shrink-0"
+                                 style="background-color: {{ item.account.color_hex|default:'#004C8F' }};">
+                                <i data-lucide="{{ item.account.icon_name|default:'landmark' }}" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <a href="{% url 'tracker:account_detail' item.account.id %}?year={{ year }}&month={{ month }}"
+                                   class="font-display font-bold text-slate-900 dark:text-white text-sm hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+                                    {{ item.account.name }}
+                                </a>
+                                <div class="flex items-center gap-1.5 mt-0.5">
+                                    <span class="text-[11px] text-slate-400">{{ item.account.institution|default:"Bank" }}</span>
+                                    {% if item.account.last_four %}
+                                    <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                        •••• {{ item.account.last_four }}
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex items-center gap-1">
+                            <button type="button"
+                                    @click="openAccountEditModal({{ item.account.id }})"
+                                    class="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition"
+                                    title="Edit Account">
+                                <i data-lucide="pencil" class="w-3 h-3"></i>
+                            </button>
+                            <form action="{% url 'tracker:account_delete' item.account.id %}"
+                                  method="POST"
+                                  class="inline"
+                                  onsubmit="return confirm('Delete account {{ item.account.name|escapejs }}?');">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        class="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition"
+                                        title="Delete Account">
+                                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Balance -->
+                    <div class="mt-3.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Available Balance</span>
+                        <div class="font-display text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5"
+                             :class="{ 'blur-xs select-none': privacyMode }">
+                            {{ item.balance|inr_currency }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Quick Actions -->
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <a href="{% url 'tracker:account_detail' item.account.id %}?year={{ year }}&month={{ month }}"
+                       class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        <i data-lucide="book-open" class="w-3 h-3"></i>
+                        <span>Passbook</span>
+                    </a>
+
+                    <div class="flex items-center gap-1">
+                        <button type="button"
+                                @click="openDepositModal({{ item.account.id }})"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-400 font-bold text-[11px] transition">
+                            <i data-lucide="plus" class="w-3 h-3"></i> Deposit
+                        </button>
+                        <button type="button"
+                                @click="openTransferModal({{ item.account.id }})"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 font-bold text-[11px] transition">
+                            <i data-lucide="arrow-left-right" class="w-3 h-3"></i> Transfer
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <!-- Cash Accounts Loop -->
+            {% for item in cash_accounts %}
+            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs hover:shadow-md transition-all dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between gap-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-2xs shrink-0">
+                                <i data-lucide="{{ item.account.icon_name|default:'wallet' }}" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <a href="{% url 'tracker:account_detail' item.account.id %}?year={{ year }}&month={{ month }}"
+                                   class="font-display font-bold text-slate-900 dark:text-white text-sm hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+                                    {{ item.account.name }}
+                                </a>
+                                <span class="inline-flex items-center rounded px-1.5 py-0.2 text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                                    Physical Cash Drawer
+                                </span>
+                            </div>
+                        </div>
+
+                        <button type="button"
+                                @click="openAccountEditModal({{ item.account.id }})"
+                                class="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition"
+                                title="Edit Wallet">
+                            <i data-lucide="pencil" class="w-3 h-3"></i>
+                        </button>
+                    </div>
+
+                    <div class="mt-3.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cash in Hand</span>
+                        <div class="font-display text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5"
+                             :class="{ 'blur-xs select-none': privacyMode }">
+                            {{ item.balance|inr_currency }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <a href="{% url 'tracker:account_detail' item.account.id %}?year={{ year }}&month={{ month }}"
+                       class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        <i data-lucide="book-open" class="w-3 h-3"></i>
+                        <span>Passbook</span>
+                    </a>
+                    <button type="button"
+                            @click="openTransferModal(null, {{ item.account.id }})"
+                            class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 font-bold text-[11px] shadow-2xs transition active:scale-95">
+                        <i data-lucide="arrow-down-left" class="w-3 h-3"></i> Top-up
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 6. COMPACT TRANSFERS & SETTLEMENTS LEDGER -->
+    <div x-show="activeTab === 'all' || activeTab === 'transfers'"
+         class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">Recent Cash Flow Transfers & Settlements</h2>
+                <p class="text-[11px] text-slate-400">Inter-account transfers, income deposits, and credit card payments.</p>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <span class="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">
+                    {{ recent_transfers|length }} Records
+                </span>
+                <button @click="openTransferModal()" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 text-xs font-bold hover:bg-indigo-100 transition">
+                    + Transfer
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-3 overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <thead>
+                    <tr class="text-left font-bold text-slate-400 dark:text-slate-500 uppercase text-[10px] tracking-wider">
+                        <th class="py-2.5 px-3">Date</th>
+                        <th class="py-2.5 px-3">Type</th>
+                        <th class="py-2.5 px-3">Source Account</th>
+                        <th class="py-2.5 px-3">Target Account</th>
+                        <th class="py-2.5 px-3">Notes & Ref</th>
+                        <th class="py-2.5 px-3 text-right">Amount (₹)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                    {% for tr in recent_transfers %}
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <td class="py-2.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                            {{ tr.date|date:"d M Y" }}
+                        </td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            {% if tr.transfer_type == 'CC_BILL_PAYMENT' %}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/40">
+                                    Card Settlement
+                                </span>
+                            {% elif tr.transfer_type == 'INCOME_DEPOSIT' %}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40">
+                                    Income Inflow
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40">
+                                    Self Transfer
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-2.5 px-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                            {% if tr.from_account %}
+                                <span class="font-semibold">{{ tr.from_account.name }}</span>
+                            {% else %}
+                                <span class="italic text-slate-400">External Deposit</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-2.5 px-3 whitespace-nowrap text-slate-900 dark:text-white font-bold">
+                            {{ tr.to_account.name }}
+                        </td>
+                        <td class="py-2.5 px-3 text-slate-400 max-w-xs truncate text-[11px]">
+                            {{ tr.notes|default:"-" }}
+                            {% if tr.reference_id %}
+                                <span class="font-mono text-[10px]">({{ tr.reference_id }})</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-2.5 px-3 text-right font-display text-xs font-bold whitespace-nowrap {% if tr.transfer_type == 'INCOME_DEPOSIT' %}text-emerald-600 dark:text-emerald-400{% else %}text-slate-900 dark:text-white{% endif %}"
+                            :class="{ 'blur-xs select-none': privacyMode }">
+                            {{ tr.amount|inr_currency }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-400">
+                            <p class="font-semibold text-xs">No cash transfers or credit card settlements recorded yet.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- MODAL 1: CREATE / EDIT ACCOUNT -->
+    <div x-show="accountModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         role="dialog"
+         aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4">
+            <div x-show="accountModalOpen"
+                 x-transition:enter="ease-out duration-200"
+                 x-transition:enter-start="opacity-0"
+                 x-transition:enter-end="opacity-100"
+                 @click="accountModalOpen = false"
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+            <div x-show="accountModalOpen"
+                 x-transition:enter="ease-out duration-200"
+                 x-transition:enter-start="opacity-0 scale-95"
+                 x-transition:enter-end="opacity-100 scale-100"
+                 class="relative w-full max-w-lg rounded-2xl bg-white p-5 sm:p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white"
+                        x-text="accountModalMode === 'create' ? 'Add Account or Credit Card' : 'Edit Account Parameters'"></h3>
+                    <button @click="accountModalOpen = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+
+                <form method="POST" :action="accountFormAction" class="mt-4 space-y-3.5">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Account / Card Name *</label>
+                        <input type="text"
+                               name="name"
+                               x-model="accountFormData.name"
+                               required
+                               placeholder="e.g. HDFC Salary Account, ICICI Amazon Pay CC"
+                               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Account Type *</label>
+                            <select name="account_type"
+                                    x-model="accountFormData.account_type"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                <option value="BANK">Bank Account</option>
+                                <option value="CREDIT_CARD">Credit Card</option>
+                                <option value="CASH">Cash / Currency</option>
+                                <option value="WALLET">Digital Wallet / UPI Lite</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Institution</label>
+                            <input type="text"
+                                    name="institution"
+                                    x-model="accountFormData.institution"
+                                    placeholder="HDFC, SBI, ICICI..."
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Last 4 Digits</label>
+                            <input type="text"
+                                   name="last_four"
+                                   maxlength="4"
+                                   x-model="accountFormData.last_four"
+                                   placeholder="e.g. 9182"
+                                   class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Opening Balance (₹)</label>
+                            <input type="number"
+                                   step="0.01"
+                                   name="opening_balance"
+                                   x-model="accountFormData.opening_balance"
+                                   placeholder="0.00"
+                                   class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                    </div>
+
+                    <!-- Credit Card Specific Parameters -->
+                    <template x-if="accountFormData.account_type === 'CREDIT_CARD'">
+                        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                            <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">Credit Card Parameters</span>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Total Credit Limit (₹)</label>
+                                <input type="number"
+                                       step="1000"
+                                       name="credit_limit"
+                                       x-model="accountFormData.credit_limit"
+                                       placeholder="e.g. 250000"
+                                       class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Statement Day (1-28)</label>
+                                    <input type="number"
+                                           min="1"
+                                           max="28"
+                                           name="statement_day"
+                                           x-model="accountFormData.statement_day"
+                                           placeholder="15"
+                                           class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Due Day (1-28)</label>
+                                    <input type="number"
+                                           min="1"
+                                           max="28"
+                                           name="due_day"
+                                           x-model="accountFormData.due_day"
+                                           placeholder="5"
+                                           class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Card Hex Color</label>
+                            <input type="color"
+                                   name="color_hex"
+                                   x-model="accountFormData.color_hex"
+                                   class="h-8 w-full rounded-lg border border-slate-300 p-0.5 cursor-pointer dark:border-slate-700 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Lucide Icon Name</label>
+                            <input type="text"
+                                   name="icon_name"
+                                   x-model="accountFormData.icon_name"
+                                   placeholder="landmark, credit-card, wallet..."
+                                   class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-2 pt-1">
+                        <input type="checkbox"
+                               id="account_is_active"
+                               name="is_active"
+                               x-model="accountFormData.is_active"
+                               class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800">
+                        <label for="account_is_active" class="text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
+                            Account is active
+                        </label>
+                    </div>
+
+                    <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button"
+                                @click="accountModalOpen = false"
+                                class="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            Cancel
+                        </button>
+                        <button type="submit"
+                                class="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-500 active:scale-95 transition">
+                            <span x-text="accountModalMode === 'create' ? 'Save Account' : 'Update Account'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: INCOME / DEPOSIT -->
+    <div x-show="depositModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         role="dialog"
+         aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4">
+            <div x-show="depositModalOpen"
+                 @click="depositModalOpen = false"
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+            <div x-show="depositModalOpen"
+                 class="relative w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Record Income / Deposit</h3>
+                    <button @click="depositModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+
+                <form method="POST" action="{% url 'tracker:account_deposit' %}" class="mt-4 space-y-3">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Destination Account *</label>
+                        {{ deposit_form.to_account }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deposit Amount (₹) *</label>
+                        {{ deposit_form.amount }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Date *</label>
+                        {{ deposit_form.date }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Notes / Narrative</label>
+                        {{ deposit_form.notes }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Reference ID (Optional)</label>
+                        {{ deposit_form.reference_id }}
+                    </div>
+
+                    <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" @click="depositModalOpen = false" class="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-300">
+                            Cancel
+                        </button>
+                        <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-500 transition">
+                            Confirm Deposit
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: SELF TRANSFER -->
+    <div x-show="transferModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         role="dialog"
+         aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4">
+            <div x-show="transferModalOpen"
+                 @click="transferModalOpen = false"
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+            <div x-show="transferModalOpen"
+                 class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Transfer Between Accounts</h3>
+                    <button @click="transferModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+
+                <form method="POST" action="{% url 'tracker:account_transfer' %}" class="mt-4 space-y-3">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Source Account (Debit) *</label>
+                        {{ transfer_form.from_account }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Account (Credit) *</label>
+                        {{ transfer_form.to_account }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Transfer Amount (₹) *</label>
+                        {{ transfer_form.amount }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Date *</label>
+                        {{ transfer_form.date }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Notes</label>
+                        {{ transfer_form.notes }}
+                    </div>
+
+                    <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" @click="transferModalOpen = false" class="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-300">
+                            Cancel
+                        </button>
+                        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-500 transition">
+                            Execute Transfer
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: 1-CLICK CREDIT CARD BILL SETTLEMENT -->
+    <div x-show="payCardModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         role="dialog"
+         aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4">
+            <div x-show="payCardModalOpen"
+                 @click="payCardModalOpen = false"
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+            <div x-show="payCardModalOpen"
+                 class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Pay Credit Card Bill</h3>
+                    <button @click="payCardModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+
+                <div class="my-3 rounded-xl bg-emerald-50/70 p-3 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40">
+                    <span class="font-bold">Accounting Rule:</span>
+                    <p class="mt-0.5 text-[11px]">Deducts funds from your bank and reduces card debt. Excluded from consumption expenses.</p>
+                </div>
+
+                <form method="POST" action="{% url 'tracker:cc_bill_payment' %}" class="space-y-3">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pay From Bank Account *</label>
+                        {{ cc_payment_form.from_account }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Credit Card *</label>
+                        {{ cc_payment_form.to_account }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Settlement Amount (₹) *</label>
+                        <input type="number"
+                               step="0.01"
+                               name="amount"
+                               x-model="payCardAmount"
+                               required
+                               placeholder="0.00"
+                               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Payment Date *</label>
+                        {{ cc_payment_form.date }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Remarks (Optional)</label>
+                        {{ cc_payment_form.notes }}
+                    </div>
+
+                    <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" @click="payCardModalOpen = false" class="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-300">
+                            Cancel
+                        </button>
+                        <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-500 transition">
+                            Submit Card Settlement
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function accountsManager() {
+        return {
+            activeTab: 'all',
+
+            // Account Modal
+            accountModalOpen: false,
+            accountModalMode: 'create',
+            accountEditId: null,
+            accountFormData: {
+                name: '',
+                account_type: 'BANK',
+                institution: '',
+                last_four: '',
+                opening_balance: '0.00',
+                credit_limit: '',
+                statement_day: '',
+                due_day: '',
+                color_hex: '#004C8F',
+                icon_name: 'landmark',
+                is_active: true
+            },
+            get accountFormAction() {
+                if (this.accountModalMode === 'edit' && this.accountEditId) {
+                    return `/accounts/${this.accountEditId}/edit/`;
+                }
+                return `{% url 'tracker:account_create' %}`;
+            },
+            openAccountCreateModal() {
+                this.accountModalMode = 'create';
+                this.accountEditId = null;
+                this.accountFormData = {
+                    name: '',
+                    account_type: 'BANK',
+                    institution: '',
+                    last_four: '',
+                    opening_balance: '0.00',
+                    credit_limit: '',
+                    statement_day: '',
+                    due_day: '',
+                    color_hex: '#004C8F',
+                    icon_name: 'landmark',
+                    is_active: true
+                };
+                this.accountModalOpen = true;
+            },
+            openAccountEditModal(accId) {
+                this.accountModalMode = 'edit';
+                this.accountEditId = accId;
+                fetch(`/accounts/${accId}/edit/`, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    this.accountFormData = {
+                        name: data.name,
+                        account_type: data.account_type,
+                        institution: data.institution || '',
+                        last_four: data.last_four || '',
+                        opening_balance: data.opening_balance || '0.00',
+                        credit_limit: data.credit_limit || '',
+                        statement_day: data.statement_day || '',
+                        due_day: data.due_day || '',
+                        color_hex: data.color_hex || '#004C8F',
+                        icon_name: data.icon_name || 'landmark',
+                        is_active: data.is_active
+                    };
+                    this.accountModalOpen = true;
+                });
+            },
+
+            // Deposit Modal
+            depositModalOpen: false,
+            openDepositModal(defaultAccId = null) {
+                this.depositModalOpen = true;
+                if (defaultAccId) {
+                    this.$nextTick(() => {
+                        const select = document.querySelector('form[action*="deposit"] select[name="to_account"]');
+                        if (select) select.value = defaultAccId;
+                    });
+                }
+            },
+
+            // Transfer Modal
+            transferModalOpen: false,
+            openTransferModal(fromId = null, toId = null) {
+                this.transferModalOpen = true;
+                this.$nextTick(() => {
+                    if (fromId) {
+                        const selFrom = document.querySelector('form[action*="transfer"] select[name="from_account"]');
+                        if (selFrom) selFrom.value = fromId;
+                    }
+                    if (toId) {
+                        const selTo = document.querySelector('form[action*="transfer"] select[name="to_account"]');
+                        if (selTo) selTo.value = toId;
+                    }
+                });
+            },
+
+            // Pay Card Modal
+            payCardModalOpen: false,
+            payCardAmount: '',
+            openPayCardModal(cardAccId = null, billedAmt = null) {
+                this.payCardModalOpen = true;
+                this.payCardAmount = billedAmt && billedAmt !== '0.00' ? billedAmt : '';
+                this.$nextTick(() => {
+                    if (cardAccId) {
+                        const selTo = document.querySelector('form[action*="pay-card"] select[name="to_account"]');
+                        if (selTo) selTo.value = cardAccId;
+                    }
+                });
+            }
+        }
+    }
+</script>
+{% endblock %}

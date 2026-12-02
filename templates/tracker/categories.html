@@ -1,0 +1,524 @@
+{% extends 'base.html' %}
+{% load currency_tags %}
+
+{% block title %}Categories & Payment Methods | PaisaFlow{% endblock %}
+
+{% block content %}
+<div class="space-y-8 pb-12" x-data="categoriesManager()">
+
+    <!-- Header & Action Buttons -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Categories & Payment Methods
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                Directory and management of financial classification buckets and payment rails.
+            </p>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <button @click="openPaymentCreate()"
+                    type="button"
+                    class="inline-flex items-center space-x-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition">
+                <i data-lucide="credit-card" class="h-3.5 w-3.5 text-slate-500"></i>
+                <span>+ Payment Rail</span>
+            </button>
+            <button @click="openCategoryCreate()"
+                    type="button"
+                    class="inline-flex items-center space-x-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 active:scale-95 transition">
+                <i data-lucide="folder-plus" class="h-3.5 w-3.5"></i>
+                <span>+ New Category</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Section 1: Consumption Spend Categories -->
+    <div class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800">
+            <div class="flex items-center space-x-2">
+                <span class="flex h-6 w-6 items-center justify-center rounded-md bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+                    <i data-lucide="receipt" class="h-3.5 w-3.5"></i>
+                </span>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    Consumption Spend Categories
+                </h2>
+            </div>
+            <span class="text-xs text-slate-400 font-medium">Outflow buckets that exhaust monthly budget</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for cat in categories %}
+            {% if cat.type == 'EXPENSE' %}
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:shadow-md dark:border-slate-800 dark:bg-[#111827] flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-center space-x-3">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl text-white font-bold shadow-xs"
+                                  style="background-color: {{ cat.color }};">
+                                <i data-lucide="{{ cat.icon }}" class="h-5 w-5"></i>
+                            </span>
+                            <div>
+                                <h3 class="font-bold text-slate-900 dark:text-white text-sm">{{ cat.name }}</h3>
+                                <span class="inline-block mt-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    Consumption
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Card Action Buttons -->
+                        <div class="flex items-center space-x-1">
+                            <button type="button"
+                                    @click="openCategoryEdit({
+                                        id: {{ cat.id }},
+                                        name: '{{ cat.name|escapejs }}',
+                                        type: '{{ cat.type }}',
+                                        icon: '{{ cat.icon|escapejs }}',
+                                        color: '{{ cat.color|escapejs }}',
+                                        description: '{{ cat.description|default:""|escapejs }}',
+                                        order: {{ cat.order|default:0 }}
+                                    })"
+                                    class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
+                                    title="Edit Category">
+                                <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                            </button>
+                            <form action="{% url 'tracker:category_delete' cat.id %}" method="POST" class="inline" onsubmit="return confirm('Delete category {{ cat.name|escapejs }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800 dark:hover:text-rose-400" title="Delete Category">
+                                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    {% if cat.description %}
+                        <p class="mt-3 text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                            {{ cat.description }}
+                        </p>
+                    {% endif %}
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
+                    <span class="text-slate-400">{{ cat.tx_count|default:0 }} transaction{{ cat.tx_count|pluralize }}</span>
+                    <span class="font-bold text-slate-900 dark:text-white">{{ cat.total_spent|default:0|inr_currency }}</span>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Section 2: Savings & Investments Categories (Wealth Building) -->
+    <div class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800">
+            <div class="flex items-center space-x-2">
+                <span class="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                    <i data-lucide="trending-up" class="h-3.5 w-3.5"></i>
+                </span>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    Savings & Investments Categories
+                </h2>
+            </div>
+            <span class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Tracked separately from consumption spending</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for cat in categories %}
+            {% if cat.type == 'SAVINGS' %}
+            <div class="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs transition hover:shadow-md dark:border-emerald-950/60 dark:bg-[#111827] flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-center space-x-3">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl text-white font-bold shadow-xs bg-emerald-600">
+                                <i data-lucide="{{ cat.icon }}" class="h-5 w-5"></i>
+                            </span>
+                            <div>
+                                <h3 class="font-bold text-slate-900 dark:text-white text-sm">{{ cat.name }}</h3>
+                                <span class="inline-block mt-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40">
+                                    Wealth / Investment
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Card Action Buttons -->
+                        <div class="flex items-center space-x-1">
+                            <button type="button"
+                                    @click="openCategoryEdit({
+                                        id: {{ cat.id }},
+                                        name: '{{ cat.name|escapejs }}',
+                                        type: '{{ cat.type }}',
+                                        icon: '{{ cat.icon|escapejs }}',
+                                        color: '{{ cat.color|escapejs }}',
+                                        description: '{{ cat.description|default:""|escapejs }}',
+                                        order: {{ cat.order|default:0 }}
+                                    })"
+                                    class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
+                                    title="Edit Category">
+                                <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                            </button>
+                            <form action="{% url 'tracker:category_delete' cat.id %}" method="POST" class="inline" onsubmit="return confirm('Delete category {{ cat.name|escapejs }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800 dark:hover:text-rose-400" title="Delete Category">
+                                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    {% if cat.description %}
+                        <p class="mt-3 text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                            {{ cat.description }}
+                        </p>
+                    {% endif %}
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
+                    <span class="text-slate-400">{{ cat.tx_count|default:0 }} deposits</span>
+                    <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ cat.total_spent|default:0|inr_currency }}</span>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Section 3: Payment Rails / Methods -->
+    <div class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800">
+            <div class="flex items-center space-x-2">
+                <span class="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                    <i data-lucide="credit-card" class="h-3.5 w-3.5"></i>
+                </span>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    Payment Methods & Financial Rails
+                </h2>
+            </div>
+            <span class="text-xs text-slate-400 font-semibold">{{ payment_methods|length }} Active Rails</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for pm in payment_methods %}
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:shadow-md dark:border-slate-800 dark:bg-[#111827] flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-center space-x-3">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <i data-lucide="{{ pm.icon }}" class="h-5 w-5"></i>
+                            </span>
+                            <div>
+                                <h3 class="font-bold text-slate-900 dark:text-white text-sm">{{ pm.name }}</h3>
+                                <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Status: Active Rail</span>
+                            </div>
+                        </div>
+
+                        <!-- Card Actions -->
+                        <div class="flex items-center space-x-1">
+                            <button type="button"
+                                    @click="openPaymentEdit({
+                                        id: {{ pm.id }},
+                                        name: '{{ pm.name|escapejs }}',
+                                        icon: '{{ pm.icon|escapejs }}',
+                                        badge_color: '{{ pm.badge_color|escapejs }}',
+                                        is_active: {% if pm.is_active %}true{% else %}false{% endif %}
+                                    })"
+                                    class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
+                                    title="Edit Payment Method">
+                                <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                            </button>
+                            <form action="{% url 'tracker:payment_method_delete' pm.id %}" method="POST" class="inline" onsubmit="return confirm('Delete payment rail {{ pm.name|escapejs }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800 dark:hover:text-rose-400" title="Delete Payment Method">
+                                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
+                    <span class="text-slate-400">{{ pm.tx_count|default:0 }} entries</span>
+                    <span class="font-bold text-slate-900 dark:text-white">{{ pm.total_spent|default:0|inr_currency }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- MODAL 1: ADD / EDIT CATEGORY -->
+    <div x-show="categoryModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         role="dialog"
+         aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4">
+            <div x-show="categoryModalOpen"
+                 x-transition:enter="ease-out duration-300"
+                 x-transition:enter-start="opacity-0"
+                 x-transition:enter-end="opacity-100"
+                 @click="categoryModalOpen = false"
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+            <div x-show="categoryModalOpen"
+                 x-transition:enter="ease-out duration-300"
+                 x-transition:enter-start="opacity-0 scale-95"
+                 x-transition:enter-end="opacity-100 scale-100"
+                 class="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white"
+                        x-text="categoryModalMode === 'create' ? 'Create New Category' : 'Edit Category'"></h3>
+                    <button @click="categoryModalOpen = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+
+                <form method="POST" :action="categoryFormAction" class="mt-4 space-y-4">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category Name *</label>
+                        <input type="text"
+                               name="name"
+                               x-model="categoryFormData.name"
+                               required
+                               placeholder="e.g. Travel & Vacations"
+                               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Type *</label>
+                            <select name="type"
+                                    x-model="categoryFormData.type"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                <option value="EXPENSE">Expense (Consumption)</option>
+                                <option value="SAVINGS">Savings & Investments</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Badge Color *</label>
+                            <input type="color"
+                                   name="color"
+                                   x-model="categoryFormData.color"
+                                   class="h-9 w-full rounded-lg border border-slate-300 p-1 cursor-pointer dark:border-slate-700 dark:bg-slate-800">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Lucide Icon</label>
+                            <input type="text"
+                                   name="icon"
+                                   x-model="categoryFormData.icon"
+                                   placeholder="plane, coffee, car..."
+                                   class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Display Order</label>
+                            <input type="number"
+                                   name="order"
+                                   x-model="categoryFormData.order"
+                                   placeholder="0"
+                                   class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Description / Subcategories</label>
+                        <textarea name="description"
+                                  rows="2"
+                                  x-model="categoryFormData.description"
+                                  placeholder="Typical items or vendors..."
+                                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"></textarea>
+                    </div>
+
+                    <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button"
+                                @click="categoryModalOpen = false"
+                                class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            Cancel
+                        </button>
+                        <button type="submit"
+                                class="rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 active:scale-95 transition">
+                            <span x-text="categoryModalMode === 'create' ? 'Save Category' : 'Update Category'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: ADD / EDIT PAYMENT METHOD -->
+    <div x-show="paymentModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         role="dialog"
+         aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4">
+            <div x-show="paymentModalOpen"
+                 x-transition:enter="ease-out duration-300"
+                 x-transition:enter-start="opacity-0"
+                 x-transition:enter-end="opacity-100"
+                 @click="paymentModalOpen = false"
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+            <div x-show="paymentModalOpen"
+                 x-transition:enter="ease-out duration-300"
+                 x-transition:enter-start="opacity-0 scale-95"
+                 x-transition:enter-end="opacity-100 scale-100"
+                 class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white"
+                        x-text="paymentModalMode === 'create' ? 'Add Payment Rail' : 'Edit Payment Rail'"></h3>
+                    <button @click="paymentModalOpen = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+
+                <form method="POST" :action="paymentFormAction" class="mt-4 space-y-4">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Method Name *</label>
+                        <input type="text"
+                               name="name"
+                               x-model="paymentFormData.name"
+                               required
+                               placeholder="e.g. UPI Lite / Amazon Pay"
+                               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Lucide Icon</label>
+                            <input type="text"
+                                   name="icon"
+                                   x-model="paymentFormData.icon"
+                                   placeholder="smartphone, wallet..."
+                                   class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Color Theme</label>
+                            <input type="text"
+                                   name="badge_color"
+                                   x-model="paymentFormData.badge_color"
+                                   placeholder="emerald, blue, violet..."
+                                   class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-2 pt-1">
+                        <input type="checkbox"
+                               id="payment_is_active"
+                               name="is_active"
+                               x-model="paymentFormData.is_active"
+                               class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800">
+                        <label for="payment_is_active" class="text-xs text-slate-600 dark:text-slate-300 select-none">
+                            Active Rail
+                        </label>
+                    </div>
+
+                    <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button"
+                                @click="paymentModalOpen = false"
+                                class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            Cancel
+                        </button>
+                        <button type="submit"
+                                class="rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 active:scale-95 transition">
+                            <span x-text="paymentModalMode === 'create' ? 'Save Rail' : 'Update Rail'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function categoriesManager() {
+        return {
+            categoryModalOpen: false,
+            categoryModalMode: 'create',
+            categoryEditId: null,
+            categoryFormData: {
+                name: '',
+                type: 'EXPENSE',
+                icon: 'tag',
+                color: '#10B981',
+                description: '',
+                order: 0
+            },
+            get categoryFormAction() {
+                if (this.categoryModalMode === 'edit' && this.categoryEditId) {
+                    return `/categories/${this.categoryEditId}/edit/`;
+                }
+                return `{% url 'tracker:category_create' %}`;
+            },
+            openCategoryCreate() {
+                this.categoryModalMode = 'create';
+                this.categoryEditId = null;
+                this.categoryFormData = {
+                    name: '',
+                    type: 'EXPENSE',
+                    icon: 'tag',
+                    color: '#10B981',
+                    description: '',
+                    order: 0
+                };
+                this.categoryModalOpen = true;
+            },
+            openCategoryEdit(cat) {
+                this.categoryModalMode = 'edit';
+                this.categoryEditId = cat.id;
+                this.categoryFormData = {
+                    name: cat.name,
+                    type: cat.type,
+                    icon: cat.icon,
+                    color: cat.color,
+                    description: cat.description,
+                    order: cat.order
+                };
+                this.categoryModalOpen = true;
+            },
+
+            // Payment Methods Manager
+            paymentModalOpen: false,
+            paymentModalMode: 'create',
+            paymentEditId: null,
+            paymentFormData: {
+                name: '',
+                icon: 'credit-card',
+                badge_color: 'emerald',
+                is_active: true
+            },
+            get paymentFormAction() {
+                if (this.paymentModalMode === 'edit' && this.paymentEditId) {
+                    return `/payment-methods/${this.paymentEditId}/edit/`;
+                }
+                return `{% url 'tracker:payment_method_create' %}`;
+            },
+            openPaymentCreate() {
+                this.paymentModalMode = 'create';
+                this.paymentEditId = null;
+                this.paymentFormData = {
+                    name: '',
+                    icon: 'credit-card',
+                    badge_color: 'emerald',
+                    is_active: true
+                };
+                this.paymentModalOpen = true;
+            },
+            openPaymentEdit(pm) {
+                this.paymentModalMode = 'edit';
+                this.paymentEditId = pm.id;
+                this.paymentFormData = {
+                    name: pm.name,
+                    icon: pm.icon,
+                    badge_color: pm.badge_color,
+                    is_active: pm.is_active
+                };
+                this.paymentModalOpen = true;
+            }
+        }
+    }
+</script>
+{% endblock %}
